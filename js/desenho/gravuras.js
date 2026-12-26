@@ -3,13 +3,18 @@
 import { COR, perigo as V, andarDaCor, usarCor, gravar, tela, pincel, poli, talho, risco, bola, estrela, massa } from './tinta.js';
 import * as b from './bonecos.js';
 import * as mt from './mata.js';
+import * as nt from './noite.js';
 import { damiao } from './damiao.js';
+import { tiao, palha } from './tiao.js';
+import { quiteria, lenco, galho } from './quiteria.js';
 import { B } from '../regras/balanco.js';
 import { criarSorteio } from '../regras/sorteio.js';
 
 /** @typedef {import('./tinta.js').Carimbo} Carimbo */
+/** Começo do nome das figuras e desenho de cada herói. @type {Record<string, [string, (c:CanvasRenderingContext2D, o:any)=>void]>} */
+export const DESENHO = { zefa: ['z', b.zefa], damiao: ['d', damiao], tiao: ['t', tiao], quiteria: ['q', quiteria] };
 /** Tamanho de cada figura na arena. */
-export const TAM = { zefa: 0.74, rival: 0.76, chefe: 1.22, corpo: 0.78, mula: 0.84, carcara: 0.84, cascavel: 0.86, jagunco: 0.8, curupira: 0.84, caipora: 0.86, mapinguari: 0.98, saci: 0.82, porta: 0.8, icone: 0.6, sol: 1 };
+export const TAM = { zefa: 0.74, rival: 0.76, chefe: 1.22, corpo: 0.78, mula: 0.84, carcara: 0.84, cascavel: 0.86, jagunco: 0.8, curupira: 0.84, caipora: 0.86, mapinguari: 0.98, saci: 0.82, lobisomem: 0.92, cuca: 0.88, cabra: 0.86, cabrito: 0.8, penada: 0.86, porta: 0.8, icone: 0.6, sol: 1 };
 export const MARGEM = 170; // quanto do lado de fora da arena é desenhado
 
 /**
@@ -22,7 +27,7 @@ function lista(andar, parte, quem) {
   const l = [];
   if (!parte) comuns(l); else if (parte === 2) jogavel(l, quem); else {
     porCor(l, quem);
-    if (andar === 1) sertao(l); else mata(l);
+    [sertao, mata, noite][andar - 1](l);
   }
   return l;
 }
@@ -31,8 +36,11 @@ function lista(andar, parte, quem) {
 
 /** @param {Lista} l @param {string} quem */
 function jogavel(l, quem) {
-  const [p, faz] = quem === 'damiao' ? /** @type {const} */ (['d', damiao]) : /** @type {const} */ (['z', b.zefa]);
-  const cz = [-50, -112, 124, 124];
+  const [p, faz] = DESENHO[quem];
+  const cz = quem === 'tiao' || quem === 'quiteria' ? [-54, -114, 112, 126] : [-50, -112, 124, 124];
+  const solto = /** @type {Record<string, (c:CanvasRenderingContext2D)=>void>} */ ({ zefa: chapeuDeZefa, damiao: chapeuDeDamiao, tiao: (c) => palha(c, COR.heroi), quiteria: (c) => lenco(c, COR.heroi) });
+  l.push([p + '_chapeu', 1, [-30, -26, 60, 40], solto[quem]]);
+  if (quem === 'quiteria') l.push(['ramo', 0.9, [-13, -30, 26, 40], (c) => galho(c, COR.heroi), { contorno: 1.8 }]);
   for (const sem of [false, true]) {
     const z = (/** @type {string} */ n, /** @type {any} */ o) => l.push([p + (sem ? 's_' : '_') + n, TAM.zefa, cz, (c) => faz(c, { cor: COR.heroi, semChapeu: sem, ...o })]);
     z('p0', {}); z('p1', { respira: 1 });
@@ -42,6 +50,11 @@ function jogavel(l, quem) {
   }
 }
 
+/** @param {CanvasRenderingContext2D} c */
+function chapeuDeZefa(c) { c.save(); c.scale(0.95, 0.95); massa(c, [-20, 9, -18, -3, -9, -13, 0, -16, 9, -13, 18, -3, 20, 9, 11, 4, 0, 3, -11, 4], COR.heroi); risco(c, [-15, 1, 0, -4.5, 15, 1], 1.8, COR.papel); estrela(c, 0, -9.4, 4, COR.papel); c.restore(); }
+/** @param {CanvasRenderingContext2D} c */
+function chapeuDeDamiao(c) { massa(c, [-19, 5, -23, 0, -12, -3, 0, -4, 12, -3, 23, 0, 19, 5, 8, 3, -8, 3], COR.heroi); massa(c, [-13, -1, -14, -11, -7, -19, 0, -20, 7, -19, 14, -11, 13, -1, 0, -3], COR.heroi); risco(c, [-12, -4, 0, -6.6, 12, -4], 1.8, COR.papel); for (const x of [-6, 0, 6]) risco(c, [x * 0.5, -18, x, -9], 1.3, COR.papel); }
+
 /** @param {Lista} l */
 function comuns(l) {
   const cc = [-30, -78, 60, 88];
@@ -50,8 +63,7 @@ function comuns(l) {
   for (let i = 0; i < 2; i++) l.push(['ossos' + i, TAM.corpo, [-26, -34, 52, 42], (c) => b.ossos(c, i)]);
   l.push(['gomo', 1, [-13, -13, 26, 26], (c) => { bola(c, 0, 0, 9.5, COR.tinta); talho(c, -6, -2, 6, -3, 2.4, COR.papel); talho(c, -5, 3, 5, 2.6, 2.4, COR.papel); }, { contorno: 1 }]);
   l.push(['conta', 1, [-10, -10, 20, 20], (c) => { bola(c, 0, 0, 7, COR.heroi); poli(c, [-1.3, -4.6, 1.3, -4.6, 1.3, -1.6, 4, -1.6, 4, 0.8, 1.3, 0.8, 1.3, 4.8, -1.3, 4.8, -1.3, 0.8, -4, 0.8, -4, -1.6, -1.3, -1.6], COR.papel); }, { contorno: 1.4, falhas: false }]);
-  l.push(['chapeuAzul', 1, [-24, -20, 48, 34], (c) => { c.save(); c.scale(0.95, 0.95); massa(c, [-20, 9, -18, -3, -9, -13, 0, -16, 9, -13, 18, -3, 20, 9, 11, 4, 0, 3, -11, 4], COR.heroi); risco(c, [-15, 1, 0, -4.5, 15, 1], 1.8, COR.papel); estrela(c, 0, -9.4, 4, COR.papel); c.restore(); }]);
-  l.push(['chapeuAzul_d', 1, [-26, -26, 52, 38], (c) => { massa(c, [-19, 5, -23, 0, -12, -3, 0, -4, 12, -3, 23, 0, 19, 5, 8, 3, -8, 3], COR.heroi); massa(c, [-13, -1, -14, -11, -7, -19, 0, -20, 7, -19, 14, -11, 13, -1, 0, -3], COR.heroi); risco(c, [-12, -4, 0, -6.6, 12, -4], 1.8, COR.papel); for (const x of [-6, 0, 6]) risco(c, [x * 0.5, -18, x, -9], 1.3, COR.papel); }]);
+  l.push(['polvora', 1, [-14, -18, 28, 26], (c) => nt.monte(c, COR.heroi), { contorno: 1.6 }], ['pipa', 1, [-38, -17, 58, 34], (c) => nt.pipa(c, COR.heroi), { contorno: 1.8 }], ['fita', 0.9, [-14, -11, 28, 26], (c) => nt.lacinho(c, COR.heroi), { contorno: 1.8 }]);
   l.push(['premio', 1, [-26, -30, 52, 58], (c) => { poli(c, [-19, -8, 19, -8, 17, 17, -17, 17], COR.tinta); poli(c, [-22, -13, 22, -13, 21, -5, -21, -5], COR.tinta); poli(c, [-16, -4, 16, -4, 14.6, 14, -14.6, 14], COR.papel); talho(c, -18, -9, 18, -9, 1.8, COR.papel); poli(c, [-2, -13, 2, -13, 2, -28, -2, -28], COR.tinta); poli(c, [-7, -20, 7, -20, 7, -24, -7, -24], COR.tinta); }]);
   // lascas de madeira e pingos
   const s = criarSorteio(5);
@@ -66,7 +78,7 @@ function comuns(l) {
 /** Tudo que leva a cor do perigo. @param {Lista} l @param {string} quem */
 function porCor(l, quem) {
   const cm = [-52, -126, 126, 138];
-  const faz = quem === 'damiao' ? damiao : b.zefa;
+  const faz = DESENHO[quem][1];
   for (let i = 0; i < 4; i++) {
     l.push(['r_a' + i, TAM.rival, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, passo: i })]);
     l.push(['r_s' + i, TAM.rival, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, passo: i, saco: true })]);
@@ -128,6 +140,24 @@ function mata(l) {
   l.push(['pegada', 1.15, [-13, -9, 28, 18], mt.pegada, { contorno: 1.8 }]);
 }
 
+/** @param {Lista} l */
+function noite(l) {
+  const lb = [-50, -112, 104, 120], cb = [-46, -88, 96, 96], pn = [-38, -86, 76, 96];
+  for (let i = 0; i < 2; i++) {
+    l.push(['lobisomem_anda' + i, TAM.lobisomem, lb, (c) => nt.lobisomem(c, { pose: 'anda', q: i })], ['lobisomem_cansa' + i, TAM.lobisomem, lb, (c) => nt.lobisomem(c, { pose: 'cansa', q: i })]);
+    for (const p of /** @type {const} */ (['anda', 'joga'])) l.push([`cuca_${p}${i}`, TAM.cuca, [-46, -112, 86, 118], (c) => nt.cuca(c, { pose: p, q: i })]);
+    for (const p of /** @type {const} */ (['anda', 'corre', 'cansa'])) l.push([`cabra_${p}${i}`, TAM.cabra, cb, (c) => nt.cabra(c, { pose: p, q: i })]);
+    l.push(['cabrito_anda' + i, TAM.cabrito, [-24, -52, 56, 58], (c) => nt.cabrito(c, { pose: 'anda', q: i })]);
+    for (const p of /** @type {const} */ (['anda', 'chama', 'grita'])) l.push([`penada_${p}${i}`, TAM.penada, pn, (c) => nt.penada(c, { pose: p, q: i })]);
+    l.push(['poca' + i, 1, [-52, -46, 104, 92], (c) => nt.poca(c, B.cuca.raioPoca, i), { contorno: 0, falhas: 2 }]);
+  }
+  l.push(['lobisomem_arma', TAM.lobisomem, lb, (c) => nt.lobisomem(c, { pose: 'arma' })], ['lobisomem_salta', TAM.lobisomem, [-52, -92, 110, 100], (c) => nt.lobisomem(c, { pose: 'salta' })]);
+  l.push(['cabra_arma0', TAM.cabra, cb, (c) => nt.cabra(c, { pose: 'arma' })]);
+  for (const p of /** @type {const} */ (['pula', 'cai'])) l.push(['cabrito_' + p, TAM.cabrito, [-26, -56, 60, 62], (c) => nt.cabrito(c, { pose: p })]);
+  // a luz em volta do herói: riscos de goiva em roda, até onde a alma penada aparece
+  l.push(['luz', 1, [-92, -92, 184, 184], (c) => { for (let i = 0; i < 64; i++) { const a = i * Math.PI / 32, d = B.penada.ve - (i % 4 ? 9 : 16), f = B.penada.ve + (i % 2 ? 2 : 8); talho(c, Math.cos(a) * f, Math.sin(a) * f, Math.cos(a) * d, Math.sin(a) * d, 2, COR.tinta); } }, { contorno: 0 }]);
+}
+
 /**
  * Aos poucos, para não travar a página nem a partida.
  * @param {number} res pixels por ponto da arena @param {number} andar @param {number} parte @param {string} quem @param {()=>number} fatia milissegundos seguidos de trabalho permitidos agora
@@ -150,10 +180,11 @@ export async function prepararGravuras(res, andar, parte, quem, fatia) {
 /** Veio de madeira sobre o papel. @param {CanvasRenderingContext2D} c @param {number} l @param {number} a @param {number} semente */
 export function papel(c, l, a, semente) {
   const s = criarSorteio(semente);
+  const escuro = andarDaCor === 3;
   c.fillStyle = COR.papel; c.fillRect(0, 0, l, a);
   for (let i = 0; i < l * a / 620; i++) {
     const y = s.entre(0, a), x = s.entre(-60, l), w = s.entre(20, 190);
-    c.fillStyle = s.n() < 0.5 ? 'rgba(150,115,60,.10)' : 'rgba(255,248,222,.30)';
+    c.fillStyle = s.n() < 0.5 ? (escuro ? 'rgba(239,224,189,.045)' : 'rgba(150,115,60,.10)') : escuro ? 'rgba(0,0,0,.35)' : 'rgba(255,248,222,.30)';
     c.fillRect(x, y, w, s.entre(0.5, 1.5));
   }
 }
@@ -176,35 +207,52 @@ function chaoDaMata(c, s, l, a) {
   }
 }
 
+/** Capim ralo, luar, pedras e vaga-lumes no preto. @param {CanvasRenderingContext2D} c @param {any} s @param {number} l @param {number} a */
+function chaoDaNoite(c, s, l, a) {
+  // luar: riscos claros espalhados em roda, em dois clarões
+  for (const [lx, ly, r] of [[l * 0.3, a * 0.27, 150], [l * 0.7, a * 0.72, 170]]) for (let i = 0; i < 230; i++) {
+    const g = s.entre(0, 6.3), d = r * Math.sqrt(s.n()), x = lx + Math.cos(g) * d, y = ly + Math.sin(g) * d * 0.8, q = s.entre(5, 13);
+    c.globalAlpha = 0.5 * (1 - d / r) + 0.06; talho(c, x, y, x - Math.sin(g) * q, y + Math.cos(g) * q * 0.8, 2, COR.tinta);
+  }
+  c.globalAlpha = 0.5;
+  for (let i = 0; i < 40; i++) {
+    const x = s.entre(26, l - 26), y = s.entre(30, a - 26);
+    if (i % 4 === 3) { massa(c, [x - 8, y, x - 5, y - 6, x + 3, y - 7, x + 8, y - 1, x + 3, y + 2, x - 4, y + 2], COR.tinta); talho(c, x - 4, y - 3, x + 4, y - 4, 1.7, COR.papel); } else for (let j = -2; j <= 2; j++) talho(c, x + j * 1.8, y, x + j * 5, y - s.entre(7, 15) + Math.abs(j) * 1.6, 2, COR.tinta);
+  }
+  c.globalAlpha = 0.6; for (let i = 0; i < 34; i++) estrela(c, s.entre(20, l - 20), s.entre(20, a - 20), s.entre(2, 3.6), COR.tinta, 4, 0.3);
+}
+
 /** O chão inteiro, com a borda talhada. @param {number} res @param {number} semente @param {number} andar */
 export function prepararChao(res, semente, andar) {
-  const mata = andar === 2;
+  const mata = andar === 2, noite = andar === 3, antes = andarDaCor; usarCor(andar);
   const { l, a } = B.arena, M = MARGEM, s = criarSorteio(semente);
   const t = tela((l + 2 * M) * res, (a + 2 * M) * res), c = pincel(t);
   c.scale(res, res);
-  c.fillStyle = COR.tinta; c.fillRect(0, 0, l + 2 * M, a + 2 * M);
+  const fora = noite ? COR.papel : COR.tinta, fio = noite ? COR.tinta : COR.papel;
+  c.fillStyle = fora; c.fillRect(0, 0, l + 2 * M, a + 2 * M);
   // fora da arena: noite talhada, com estrelas e mandacarus
   c.lineCap = 'round';
   for (let i = 0; i < 900; i++) {
     const x = s.entre(0, l + 2 * M), y = s.entre(0, a + 2 * M);
     if (x > M - 26 && x < M + l + 26 && y > M - 26 && y < M + a + 26) continue;
-    c.globalAlpha = s.entre(0.12, 0.4); talho(c, x, y, x + s.entre(6, 16), y + s.entre(-2, 2), 1.4, COR.papel);
+    c.globalAlpha = s.entre(0.12, 0.4); talho(c, x, y, x + s.entre(6, 16), y + s.entre(-2, 2), 1.4, fio);
   }
   c.globalAlpha = 1;
-  for (let i = 0; i < 46; i++) { const x = s.entre(0, l + 2 * M), y = s.entre(0, a + 2 * M); if (x > M - 44 && x < M + l + 44 && y > M - 44 && y < M + a + 44) continue; estrela(c, x, y, s.entre(3, 8), COR.papel, 4 + s.ate(3), 0.36); }
+  for (let i = 0; i < 46; i++) { const x = s.entre(0, l + 2 * M), y = s.entre(0, a + 2 * M); if (x > M - 44 && x < M + l + 44 && y > M - 44 && y < M + a + 44) continue; estrela(c, x, y, s.entre(3, 8), fio, 4 + s.ate(3), 0.36); }
   c.save(); c.translate(M, M);
   const p = tela(l * res, a * res), k = pincel(p); k.scale(res, res); papel(k, l, a, semente);
   // borda em dentes de serra, irregular
   c.beginPath(); c.moveTo(-10, -10);
   const lado = (/** @type {number} */ n, /** @type {(t:number, f:number)=>[number,number]} */ f) => { for (let i = 0; i <= n; i++) { c.lineTo(...f(i / n, s.entre(-2, 2) - 9)); c.lineTo(...f((i + 0.5) / n, s.entre(5, 10))); } };
   lado(34, (q, f) => [q * l, f]); lado(54, (q, f) => [l - f, q * a]); lado(34, (q, f) => [l - q * l, a - f]); lado(54, (q, f) => [f, a - q * a]);
-  c.closePath(); c.save(); c.clip(); c.fillStyle = COR.papel; c.fillRect(-20, -20, l + 40, a + 40); c.drawImage(p, 0, 0, l, a);
+  c.closePath(); if (noite) { c.strokeStyle = COR.tinta; c.lineWidth = 8; c.stroke(); }
+  c.save(); c.clip(); c.fillStyle = COR.papel; c.fillRect(-20, -20, l + 40, a + 40); c.drawImage(p, 0, 0, l, a);
   // riscos de goiva girando em torno do centro
   for (let i = 0; i < 520; i++) {
     const x = s.entre(14, l - 14), y = s.entre(14, a - 14), g = Math.atan2(y - a / 2, x - l / 2) + Math.PI / 2 + s.entre(-0.35, 0.35), q = s.entre(5, 13);
-    c.globalAlpha = s.entre(0.22, 0.5); talho(c, x, y, x + Math.cos(g) * q, y + Math.sin(g) * q, s.entre(1.2, 2.4), COR.tinta);
+    c.globalAlpha = noite ? s.entre(0.1, 0.24) : s.entre(0.22, 0.5); talho(c, x, y, x + Math.cos(g) * q, y + Math.sin(g) * q, s.entre(1.2, 2.4), COR.tinta);
   }
-  if (mata) chaoDaMata(c, s, l, a); else {
+  if (noite) chaoDaNoite(c, s, l, a); else if (mata) chaoDaMata(c, s, l, a); else {
   // chão rachado
   c.globalAlpha = 0.3;
   for (let i = 0; i < 15; i++) {
@@ -223,13 +271,16 @@ export function prepararChao(res, semente, andar) {
   const por = (/** @type {(c:CanvasRenderingContext2D)=>void} */ faz, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ e) => {
     const g = gravar({ x: -50, y: -118, l: 100, a: 128, res: Math.min(3, res * e), faz, semente: s.ate(999), contorno: 2.6 }); c.drawImage(g.img, x + g.x * e, y + g.y * e, g.l * e, g.a * e);
   };
-  if (mata) {
+  if (noite) {
+    for (const [x, y, v] of [[-8, 140, 0], [l + 8, 230, 1], [-6, 430, 1], [l + 8, 540, 0], [-8, 720, 0], [l + 6, 830, 1], [100, 6, 1], [440, 4, 0], [210, a + 78, 0], [410, a + 80, 1]]) por((q) => nt.seca(q, v), x, y, s.entre(0.85, 1.1));
+    for (const [x, y] of [[270, 4], [6, 590], [l - 6, 400], [330, a + 30]]) por(nt.cruz, x, y, 0.95);
+  } else if (mata) {
     for (const [x, y, v] of [[-10, 130, 0], [l + 10, 210, 1], [-8, 420, 1], [l + 8, 520, 0], [-10, 700, 0], [l + 8, 800, 1], [90, 6, 1], [300, 0, 0], [470, 8, 1], [200, a + 74, 0], [400, a + 78, 1]]) por((q) => mt.arvore(q, v), x, y, s.entre(0.95, 1.2));
     for (const [x, y] of [[190, 4], [390, 6], [8, 290], [l - 8, 360], [6, 570], [l - 6, 660]]) por(mt.samambaia, x, y, 0.8);
   } else {
   for (const [x, y, v] of [[-4, 150, 0], [l + 4, 260, 1], [-2, 470, 1], [l + 2, 600, 0], [-6, 760, 0], [l + 4, 850, 1], [120, 4, 1], [430, 2, 0]]) por((q) => b.cacto(q, v), x, y, s.entre(0.7, 0.95));
   for (const [x, y] of [[270, 2], [6, 610], [l - 6, 420]]) por((q) => b.caveiraBoi(q), x, y, 0.9);
   }
-  c.restore();
+  c.restore(); usarCor(antes);
   return t;
 }

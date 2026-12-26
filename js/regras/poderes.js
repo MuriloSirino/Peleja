@@ -20,6 +20,10 @@ export const PODERES = /** @type {const} */ ({
   laco: { nome: 'Laço', familia: 'vento', texto: 'Fechar uma volta amarra quem ficou dentro.', mais: 'Amarra por mais tempo e aperta mais.' },
   espinho: { nome: 'Espinho de Mandacaru', familia: 'ferro', texto: 'Correr e parar de vez faz brotar espinhos.', mais: 'Os espinhos vão mais longe.' },
   vela: { nome: 'Vela', familia: 'reza', texto: 'Parar um instante acende uma vela que queima e segura.', mais: 'Mais uma vela acesa.' },
+  polvora: { nome: 'Pólvora', familia: 'fogo', texto: 'Quem cai deixa pólvora. Passe por cima e tudo estoura.', mais: 'O estouro fica maior.' },
+  pipa: { nome: 'Pipa', familia: 'vento', texto: 'Voa presa atrás de você. A linha esticada corta.', mais: 'A linha fica mais comprida.' },
+  punhais: { nome: 'Punhais', familia: 'ferro', texto: 'Passar no meio de dois inimigos fere os dois.', mais: 'Mais um par de punhais por vez.' },
+  fita: { nome: 'Fita Benta', familia: 'reza', texto: 'Passar rente amarra uma fita. Quando um cai, todos sentem.', mais: 'Amarra mais gente de uma vez.' },
 });
 
 export const FAMILIAS = {
@@ -34,6 +38,8 @@ export const FUSOES = {
   cortavento: { nome: 'Corta-Vento', de: ['raspao', 'amolado'], texto: 'Escapar por um triz corta a tela toda.' },
   curral: { nome: 'Curral', de: ['laco', 'espinho'], texto: 'A volta fechada vira cerca e fura quem ficou dentro.' },
   procissao: { nome: 'Procissão', de: ['vela', 'sino'], texto: 'Almas aliadas seguem você e atacam.' },
+  saojoao: { nome: 'São João', de: ['polvora', 'buscape'], texto: 'Cada estouro de pólvora solta um foguete.' },
+  rabiola: { nome: 'Rabiola', de: ['pipa', 'fita'], texto: 'A linha da pipa amarra fitas em quem ela corta.' },
 };
 
 /** @typedef {{id:string, nivel:number}} Poder */
@@ -122,6 +128,87 @@ function procissao(m, dt) {
     const d = dist(a, alvo);
     if (d > 2) { const p = Math.min(d, v * dt); a.olha = alvo.x > a.x ? 1 : -1; a.x += (alvo.x - a.x) / d * p; a.y += (alvo.y - a.y) / d * p; }
   });
+}
+
+/** A pipa é arrastada pela linha e balança nas curvas. @param {Mundo} m @param {number} dt */
+function empinar(m, dt) {
+  const h = m.heroi, q = B.poderes.pipa, nv = h.nivel.pipa;
+  if (!nv) { h.pipa = null; return; }
+  const p = h.pipa || (h.pipa = { x: h.x, y: h.y + 20, vx: 0, vy: 0, tensa: false }), L = q.linha[nv - 1];
+  const ax = p.x, ay = p.y;
+  p.vx *= q.solta; p.vy *= q.solta;
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  const d = Math.max(0.01, dist(p, h));
+  if (d > L) { p.x = h.x + (p.x - h.x) / d * L; p.y = h.y + (p.y - h.y) / d * L; }
+  p.vx = (p.x - ax) / dt; p.vy = (p.y - ay) / dt;
+  p.tensa = d > L * q.estica && Math.hypot(p.vx, p.vy) > 40;
+  if (!p.tensa) return;
+  for (const e of m.inimigos) {
+    const corpo = dist(p, e) < q.corpo + e.r;
+    if (!corpo && distSegmento(e.x, e.y, h.x, h.y, p.x, p.y) > q.larg / 2 + e.r) continue;
+    if (h.fusao.rabiola && vulneravel(e)) amarrar(m, e);
+    ferirAosPoucos(m, e, q.dano[nv - 1] * (corpo ? q.danoCorpo : 1) * (h.fusao.rabiola ? B.poderes.rabiola.dano : 1), 'pipa', q.ritmo, 70);
+  }
+}
+
+/** @param {Mundo} m @param {any} e */
+function amarrar(m, e) {
+  if (e.fita || m.inimigos.filter((/** @type {any} */ o) => o.fita).length >= B.poderes.fita.quantas[(m.heroi.nivel.fita || 1) - 1]) return;
+  e.fita = true;
+  evento(m, 'amarra', { x: e.x, y: e.y });
+}
+
+/** Passou pelo meio de dois? Um punhal para cada. @param {Mundo} m */
+function apunhalar(m) {
+  const h = m.heroi, q = B.poderes.punhais, x0 = h.antes.x, y0 = h.antes.y;
+  if (m.tempo < h.esperaPunhais) return;
+  const l = m.inimigos.filter((/** @type {any} */ e) => vulneravel(e) && dist(e, h) < q.perto + e.r && (e.imune.punhais || 0) < m.tempo);
+  /** @type {{a:any, b:any, d:number}[]} */
+  const pares = [];
+  for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) {
+    const a = l[i], b = l[k], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d > q.vao || d < 8) continue;
+    const antes = dx * (y0 - a.y) - dy * (x0 - a.x), agora = dx * (h.y - a.y) - dy * (h.x - a.x);
+    if (antes * agora > 0 || antes === agora) continue;
+    const t = ((h.x - a.x) * dx + (h.y - a.y) * dy) / (d * d);
+    if (t > 0.08 && t < 0.92) pares.push({ a, b, d });
+  }
+  if (!pares.length) return;
+  pares.sort((a, b) => a.d - b.d);
+  const usados = new Set();
+  let n = q.pares[h.nivel.punhais - 1];
+  for (const { a, b } of pares) {
+    if (!n) break;
+    if (usados.has(a) || usados.has(b)) continue;
+    usados.add(a).add(b); n--;
+    evento(m, 'punhais', { x: h.x, y: h.y, a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } });
+    for (const e of [a, b]) { e.imune.punhais = m.tempo + q.descanso; ferirInimigo(m, e, q.dano[h.nivel.punhais - 1], { fonte: 'punhais', ang: Math.atan2(e.y - h.y, e.x - h.x), forca: 120 }); }
+  }
+  h.esperaPunhais = m.tempo + q.espera;
+}
+
+/** Montinhos de pólvora: pisar ou encostar fogo acende, e um acende o outro. @param {Mundo} m @param {number} dt */
+function estourar(m, dt) {
+  const h = m.heroi, q = B.poderes.polvora, i = (h.nivel.polvora || 1) - 1;
+  for (const p of m.polvoras) {
+    p.t -= dt; p.idade += dt;
+    if (p.pavio === null) {
+      if (p.idade > q.firma && (dist(p, h) < q.pega || m.fogos.some((/** @type {any} */ f) => !f.mal && Math.hypot(f.x - p.x, f.y - p.y) < 18))) p.pavio = q.pavio;
+      continue;
+    }
+    p.pavio -= dt;
+    if (p.pavio > 0) continue;
+    p.t = 0;
+    evento(m, 'estouro', { x: p.x, y: p.y, r: q.raio[i], polvora: true });
+    for (const o of m.polvoras) if (o !== p && o.t > 0 && o.pavio === null && dist(o, p) < q.raio[i] * q.alcanca) o.pavio = q.pavio;
+    ferirEmVolta(m, p.x, p.y, q.raio[i], q.dano[i], { fonte: 'polvora', forca: 150 });
+    if (h.fusao.saojoao) {
+      let a = m.sorte.entre(0, Math.PI * 2), d = 230;
+      for (const e of m.inimigos) if (vulneravel(e) && dist(e, p) < d) { d = dist(e, p); a = Math.atan2(e.y - p.y, e.x - p.x); }
+      novoTiro(m, { x: p.x, y: p.y, vx: Math.cos(a) * B.poderes.saojoao.vel, vy: Math.sin(a) * B.poderes.saojoao.vel, r: 7, vida: 0.7, visual: 'foguete', dano: B.poderes.saojoao.dano, estouro: B.poderes.saojoao.raio, fonte: 'saojoao' });
+    }
+  }
+  m.polvoras = m.polvoras.filter((/** @type {any} */ p) => p.t > 0);
 }
 
 /** @param {Mundo} m @param {number} dt */
@@ -310,11 +397,27 @@ export function passoPoderes(m, dt) {
   if (m.currais.length) m.currais = m.currais.filter((/** @type {any} */ c) => c.t > 0);
 
   procissao(m, dt);
+  empinar(m, dt);
+  if (nv.punhais && andando) apunhalar(m);
+  if (nv.fita) for (const e of m.inimigos) if (vulneravel(e) && dist(e, h) < e.r + h.r + P.fita.toque) amarrar(m, e);
+  if (m.polvoras.length) estourar(m, dt);
+  h.antes.x = h.x; h.antes.y = h.y;
 
   // Quem caiu neste passo: Sino e bônus do Fogo
   if (m.mortes.length) {
     const mortes = m.mortes.splice(0);
     if (h.bonus.fogo) for (const q of mortes) novoFogo(m, q.x, q.y, B.familia.brasa, false, { dano: 6 });
+    if (nv.polvora) {
+      // quem cai pela própria pólvora não deixa outra: a corrente tem fim
+      for (const q of mortes) if (q.fonte !== 'polvora' && q.fonte !== 'saojoao') m.polvoras.push({ x: q.x, y: q.y, t: P.polvora.dura[nv.polvora - 1], idade: 0, pavio: null });
+      if (m.polvoras.length > P.polvora.maximo) m.polvoras.splice(0, m.polvoras.length - P.polvora.maximo);
+    }
+    for (const q of mortes) {
+      if (!q.fita || !nv.fita) continue;
+      const na = m.inimigos.filter((/** @type {any} */ e) => e.fita && vulneravel(e) && dist(e, q) < P.fita.alcance);
+      if (na.length) evento(m, 'fita', { x: q.x, y: q.y, em: na.map((/** @type {any} */ e) => ({ x: e.x, y: e.y })) });
+      for (const e of na) ferirInimigo(m, e, P.fita.dano[nv.fita - 1], { fonte: 'fita', ang: Math.atan2(q.y - e.y, q.x - e.x), forca: 60 });
+    }
     if (nv.sino) {
       h.sino += mortes.length;
       const i = nv.sino - 1;

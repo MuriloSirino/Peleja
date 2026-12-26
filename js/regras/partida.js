@@ -12,7 +12,7 @@ import { PODERES, FUSOES, resumir, somarPoder } from './poderes.js';
  *   marcos: os poderes que a pessoa tinha ao vencer cada andar
  */
 
-/** Andar de uma sala: 1 = Sertão, 2 = Mata. @param {number} sala */
+/** Andar de uma sala: 1 = Sertão, 2 = Mata, 3 = Noite. @param {number} sala */
 export const andarDe = (sala) => Math.ceil(sala / B.salasPorAndar);
 /** Posição da sala dentro do andar, de 1 a 5. @param {number} sala */
 export const noAndar = (sala) => ((sala - 1) % B.salasPorAndar) + 1;
@@ -40,10 +40,11 @@ export function ofertas(partida, poderes) {
   const s = criarSorteio(misturar(partida.semente, partida.sala, 31));
   const tem = resumir(poderes);
   const niveis = partida.sala >= 4 ? 2 : 1; // sala com encantados ou chefe: prêmio melhor
+  const muitos = poderes.length >= B.muitosPoderes;
   const pool = Object.keys(PODERES).filter((id) => (tem.nivel[id] || 0) < B.nivelMaximo).map((id) => {
-    let peso = tem.nivel[id] ? 0.8 : 1;
+    let peso = tem.nivel[id] ? (muitos ? 1.6 : 0.8) : muitos ? 0.5 : 1; // com muitos, melhor fortalecer os que tem
     // quem completa uma fusão aparece mais
-    for (const f of Object.values(FUSOES)) if (!tem.nivel[id] && f.de.includes(id) && f.de.some((d) => tem.nivel[d])) peso = 3.2;
+    for (const f of Object.values(FUSOES)) if (!tem.nivel[id] && f.de.includes(id) && f.de.some((d) => tem.nivel[d])) peso = muitos ? 2 : 3.2;
     return { id, peso };
   });
   const saida = [];

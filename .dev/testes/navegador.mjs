@@ -108,13 +108,13 @@ const TESTES = {
     await j.f.waitForSelector('#fim.pode', { timeout: 6000 }); assert.equal(await j.pag.evaluate(() => JSON.parse(save).partida), null, 'partida encerrada no save');
     await j.tocar(); await j.pag.waitForTimeout(500); const r = nomes(await j.registro()).filter((x) => x === 'start' || x === 'complete'); assert.deepEqual(r, ['start', 'complete', 'start']); const e = await estado(j); assert.equal(e.e, 'jogo'); assert.equal(e.sala, 1); await sozinho(j);
   },
-  async 'vencer os dois andares: folheto, e o campeão passa a guardar a Mata'() {
-    const j = await abrirJogo(amb, { save: save(10, [['raspao', 2], ['amolado', 1], ['brasa', 1]]) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
+  async 'vencer os três andares: folheto, e o campeão passa a guardar a Noite'() {
+    const j = await abrirJogo(amb, { save: save(15, [['raspao', 2], ['amolado', 1], ['brasa', 1]]) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
     await terminou(j); await j.f.waitForSelector('#fim.folheto.pode', { timeout: 15000 });
     const g = await j.pag.evaluate(() => JSON.parse(save)); assert.equal(g.linhagem.length, 1); assert.equal(g.folhetos.length, 1); assert.equal(g.partida, null);
-    assert.equal(chefeDoAndar(g.linhagem, 2).nome, g.linhagem[0].nome);
-    await j.tocar(); await j.pag.waitForTimeout(400); const e = await j.ver(() => [__peleja.estado, __peleja.mundo.sala, __peleja.mundo.campeao.nome, getComputedStyle(document.documentElement).getPropertyValue('--perigo').trim()]);
-    assert.deepEqual(e, ['jogo', 1, chefeDoAndar(g.linhagem, 1).nome, '#d5361f']); await sozinho(j);
+    assert.equal(chefeDoAndar(g.linhagem, 3).nome, g.linhagem[0].nome);
+    await j.tocar(); await j.pag.waitForTimeout(400); const e = await j.ver(() => [__peleja.estado, __peleja.mundo.sala, __peleja.mundo.campeao.nome, ...['--perigo', '--papel'].map((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim())]);
+    assert.deepEqual(e, ['jogo', 1, chefeDoAndar(g.linhagem, 1).nome, '#d5361f', '#efe0bd'], 'volta ao dia'); await sozinho(j);
   },
   async 'vencer o chefe do Sertão abre as portas e leva à Mata, sem encerrar a partida'() {
     const j = await abrirJogo(amb, { save: save(5, [['brasa', 2]], 2) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
@@ -124,13 +124,34 @@ const TESTES = {
     assert.equal(await j.ver(() => getComputedStyle(document.documentElement).getPropertyValue('--perigo').trim()), '#4d8400');
     assert.ok(!nomes(await j.registro()).includes('complete')); assert.equal((await j.pag.evaluate(() => JSON.parse(save))).partida.sala, 6); await sozinho(j);
   },
+  async 'vencer o chefe da Mata leva à Noite: papel preto, tinta creme, perigo laranja'() {
+    const j = await abrirJogo(amb, { save: save(10, [['brasa', 2]], 2) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
+    await j.f.waitForFunction(() => __peleja.mundo.fase === 'portas' && __peleja.mundo.portas.length, null, { timeout: 12000 });
+    await j.ver(() => { const m = __peleja.mundo; m.heroi.x = m.portas[0].x; m.heroi.y = m.portas[0].y; });
+    await j.f.waitForFunction(() => __peleja.estado === 'jogo' && __peleja.mundo.sala === 11, null, { timeout: 15000 }); await j.pag.waitForTimeout(200);
+    assert.deepEqual(await j.ver(() => ['--papel', '--tinta', '--perigo'].map((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim())), ['#1b1512', '#efe0bd', '#ff7a1f']);
+    const claro = await j.ver(() => { const c = document.getElementById('cena'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (d[i] > 150) n++; return n / (d.length / 40); }); assert.ok(claro < 0.3, `a sala ficou escura: ${claro}`);
+    assert.ok(!nomes(await j.registro()).includes('complete')); await sozinho(j);
+  },
+  async 'os quatro heróis jogam na Noite sem erro, com todos os poderes'() {
+    const todos = ['brasa', 'buscape', 'redemoinho', 'raspao', 'amolado', 'chapeu', 'terco', 'sino', 'balao', 'laco', 'espinho', 'vela', 'polvora', 'pipa', 'punhais', 'fita'].map((id) => [id, 2]);
+    for (const heroi of ['zefa', 'damiao', 'tiao', 'quiteria']) { const j = await abrirJogo(amb, { save: { ...dadosVazios(), heroi, partida: { ...novaPartida(5, false, heroi), sala: 14, poderes: P(todos) } } }); await j.pronto(); await j.tocar(); await j.robo('bom'); await j.pag.waitForTimeout(6000); assert.equal(await j.ver(() => __peleja.mundo.heroi.tipo), heroi); if (pasta) await j.foto(`${pasta}/tudo-${heroi}.png`); await sozinho(j); }
+  },
+  async 'Tião com som: a música segue a batida da sanfona'() {
+    const j = await abrirJogo(amb, { save: { ...dadosVazios(), heroi: 'tiao', partida: { ...novaPartida(5, false, 'tiao'), sala: 2, poderes: P([['sino', 1]]) } } }); await j.pronto(); await j.pag.click('#som'); await j.pag.waitForTimeout(100); await j.tocar(); await j.pag.waitForTimeout(1200);
+    const a = await j.ver(() => [__peleja.som.estado().passo, __peleja.mundo.heroi.golpes]); await j.pag.waitForTimeout(3300); const b = await j.ver(() => [__peleja.som.estado().passo, __peleja.mundo.heroi.golpes]);
+    assert.equal(b[0] - a[0], b[1] - a[1], 'um passo do xote por batida'); assert.ok(b[1] - a[1] >= 3); await sozinho(j);
+  },
+  async 'heróis chegam conforme a pessoa avança'() {
+    for (const [melhorSala, l] of [[5, ['damiao']], [6, ['damiao', 'tiao']], [8, ['damiao', 'tiao', 'quiteria']]]) { const j = await abrirJogo(amb, { save: save(1, [], 5, 77, { partida: null, melhorSala }) }); await j.pronto(); await j.f.waitForFunction((n) => __peleja.mundo.outros.length === n, l.length, { timeout: 9000 }); assert.deepEqual(await j.ver(() => __peleja.mundo.outros.map((o) => o.heroi)), l); await sozinho(j); }
+  },
   async 'Damião: encostar nele troca de herói e o save lembra'() {
-    const j = await abrirJogo(amb, { save: save(1, [], 5, 77, { partida: null, melhorSala: 5 }) }); await j.pronto(); assert.equal(await j.ver(() => __peleja.mundo.outro.heroi), 'damiao'); await j.tocar();
-    await j.ver(() => { const m = __peleja.mundo; m.heroi.x = m.outro.x; m.heroi.y = m.outro.y; }); await j.pag.waitForTimeout(400);
+    const j = await abrirJogo(amb, { save: save(1, [], 5, 77, { partida: null, melhorSala: 5 }) }); await j.pronto(); await j.f.waitForFunction(() => __peleja.mundo.outros[0]?.heroi === 'damiao', null, { timeout: 9000 }); await j.tocar();
+    await j.ver(() => { const m = __peleja.mundo; m.heroi.x = m.outros[0].x; m.heroi.y = m.outros[0].y; }); await j.pag.waitForTimeout(400);
     assert.equal(await j.ver(() => __peleja.mundo.heroi.tipo), 'damiao'); await j.pag.waitForTimeout(900); const g = await j.pag.evaluate(() => JSON.parse(save)); assert.equal(g.heroi, 'damiao'); await sozinho(j);
   },
   async 'quem ainda não chegou ao chefe não vê Damião'() {
-    const j = await abrirJogo(amb); await j.pronto(); assert.equal(await j.ver(() => __peleja.mundo.outro), null); await sozinho(j);
+    const j = await abrirJogo(amb); await j.pronto(); await j.pag.waitForTimeout(1500); assert.deepEqual(await j.ver(() => __peleja.mundo.outros), []); await sozinho(j);
   },
   async 'save da Etapa 1 continua valendo'() {
     const { heroi, ...velho } = save(4, [['sino', 2]], 3, 5, { vitorias: 1, melhorSala: 5, linhagem: [{ nome: 'Zefa do Triz', poderes: P([['raspao', 2]]), habitos: { dist: 90, lado: 0, parado: 0 }, semente: 3, numero: 1 }] }); velho.versao = 1; delete velho.partida.heroi; delete velho.partida.marcos;
@@ -152,7 +173,11 @@ for (const [l, a] of TELAS) TESTES[`cabe em ${l} x ${a}: abertura, chefe, derrot
   await terminou(j); await j.f.waitForSelector('#fim.pode', { timeout: 8000 }); ruins.push(...await conferirTextos(j, 'derrota')); await ft(j, 'derrota'); await sozinho(j);
   j = await abrirJogo(amb, { l, a, dpr: pasta ? 2 : 1, save: save(6, [['laco', 1]], 1, 77, { melhorSala: 6 }) }); await j.pronto(); await j.tocar(); await j.pag.waitForTimeout(400); ruins.push(...await conferirTextos(j, 'mata')); await ft(j, 'mata');
   await j.ver(() => { __peleja.mundo.heroi.ultimoGolpe = 'mapinguari'; }); await terminou(j); await j.f.waitForSelector('#fim.pode', { timeout: 8000 }); ruins.push(...await conferirTextos(j, 'derrota na Mata')); await ft(j, 'derrota-mata'); await sozinho(j);
-  j = await abrirJogo(amb, { l, a, dpr: pasta ? 2 : 1, save: save(10, [['raspao', 2], ['amolado', 1], ['brasa', 1], ['redemoinho', 1], ['terco', 1]], 5, 78, { linhagem: [camp], vitorias: 1, heroi: 'damiao', partida: { ...novaPartida(78, false, 'damiao'), sala: 10, vida: 5, poderes: P([['raspao', 2], ['amolado', 1], ['brasa', 1], ['redemoinho', 1], ['terco', 1], ['laco', 2], ['vela', 1]]) } }) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
+  j = await abrirJogo(amb, { l, a, dpr: pasta ? 2 : 1, save: save(12, [['sino', 1], ['polvora', 1]], 1, 77, { melhorSala: 12 }) }); await j.pronto(); await j.tocar(); await j.pag.waitForTimeout(400); ruins.push(...await conferirTextos(j, 'noite')); await ft(j, 'noite');
+  await j.ver(() => { __peleja.mundo.heroi.ultimoGolpe = 'penada'; }); await terminou(j); await j.f.waitForSelector('#fim.pode', { timeout: 8000 }); ruins.push(...await conferirTextos(j, 'derrota na Noite')); await ft(j, 'derrota-noite'); await sozinho(j);
+  // o pior caso do folheto: três campeões na linhagem e muitos poderes
+  const muitos = [['raspao', 2], ['amolado', 1], ['brasa', 1], ['redemoinho', 1], ['terco', 1], ['laco', 2], ['vela', 1], ['sino', 1], ['polvora', 1], ['buscape', 1], ['pipa', 1], ['fita', 1]];
+  j = await abrirJogo(amb, { l, a, dpr: pasta ? 2 : 1, save: save(15, [], 5, 78, { linhagem: [camp, { ...camp, nome: 'Tião das Contas Bentas', heroi: 'tiao' }, { ...camp, nome: 'Quitéria dos Dois Punhais', heroi: 'quiteria' }], vitorias: 3, heroi: 'quiteria', partida: { ...novaPartida(78, false, 'quiteria'), sala: 15, vida: 5, poderes: P(muitos) } }) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
   await terminou(j); await j.f.waitForSelector('#fim.folheto.pode', { timeout: 8000 }); ruins.push(...await conferirTextos(j, 'folheto')); await ft(j, 'folheto'); await sozinho(j);
   assert.deepEqual(ruins, []);
 };

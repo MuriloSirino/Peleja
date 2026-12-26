@@ -4,7 +4,7 @@ import { B } from './balanco.js';
 import { dist, angulo, ateBorda, prender, limitar } from './conta.js';
 import { evento, novoAviso, novoTiro, novoFogo, novoInimigo, ferirHeroi, raspou } from './acoes.js';
 import { resumir } from './poderes.js';
-import { fraquezaDe } from './linhagem.js';
+import { fraquezaDe, HEROIS } from './linhagem.js';
 import { prever } from './inimigos.js';
 
 /** @typedef {import('./acoes.js').Mundo} Mundo @typedef {import('./acoes.js').Inimigo} Inimigo */
@@ -21,7 +21,7 @@ export function criarChefe(m) {
     id: ++m.proximoId, tipo: 'chefe', x: B.arena.l / 2, y: 130, r: c.raio, vida, vidaTotal: vida,
     est: 'entra', t: c.entra, espera: 0, tonto: 0, enc: false, ang: Math.PI / 2, olha: -1, kx: 0, ky: 0,
     ficha: false, imune: {}, morto: false, dor: 0, anda: false, alvo: { x: 0, y: 0 },
-    heroi: camp.heroi, basico: camp.heroi === 'damiao' ? 'lacada' : 'talho',
+    heroi: camp.heroi, basico: HEROIS[camp.heroi].golpe,
     nivel, golpes, fila: /** @type {string[]} */ ([]), saco: /** @type {string[]} */ ([]), aberto: false, golpe: '',
     fase: /** @type {any} */ (null), fraqueza: fraquezaDe(camp.habitos), chamou: 0, bravo: false, tropecou: false,
     prefere: limitar(camp.habitos.dist, c.distMin, c.distMax), lado: camp.habitos.lado,
@@ -34,7 +34,7 @@ export function criarChefe(m) {
 
 /** @param {Mundo} m @param {Inimigo} e */
 function montarFila(m, e) {
-  const n = B.chefe.sequencia[e.bravo ? 1 : 0];
+  const n = B.chefe.sequencia[m.andar - 1][e.bravo ? 1 : 0];
   e.fila = [e.basico];
   while (e.fila.length < n) {
     if (!e.saco.length) e.saco = m.sorte.embaralhar(e.golpes);
@@ -47,7 +47,7 @@ function montarFila(m, e) {
 const mira = (m, e) => angulo(e, prever(m, B.chefe.antecipa));
 
 /** Alcance em que cada golpe começa: ele se aproxima até aqui, sempre à vista. */
-const CHEGA = /** @type {Record<string, number>} */ ({ talho: 92, sino: 105, contas: 130, espinho: 120, lacada: 150 });
+const CHEGA = /** @type {Record<string, number>} */ ({ talho: 92, sino: 105, contas: 130, espinho: 120, lacada: 150, onda: 100, ervas: 84, polvora: 160, pipa: 125, rabiola: 125, punhais: 150, fita: 160, saojoao: 160 });
 
 /**
  * Cada golpe prepara (aviso) e depois age. "fase" guarda o que falta fazer.
@@ -56,6 +56,35 @@ const CHEGA = /** @type {Record<string, number>} */ ({ talho: 92, sino: 105, con
 const GOLPES = {
   talho(m, e) { talho(m, e, B.chefe.aviso, e.bravo); },
   lacada(m, e) { lacada(m, e, B.chefe.lacada.aviso, e.bravo); },
+  // Tião: a onda sai em anéis, um por batida. Entre no que já passou.
+  onda(m, e) { anelar(m, e, 0, e.bravo ? 3 : 2); },
+  // Quitéria: três ramos caem em volta dela e depois nos vãos
+  ervas(m, e) { ramos(m, e, m.sorte.entre(0, 2), 0); },
+  polvora(m, e) { rastilho(m, e, mira(m, e)); },
+  saojoao(m, e) {
+    const a = mira(m, e), q = B.chefe.foguete, angs = [-0.5, 0.5, Math.PI / 2 + 0.3, -Math.PI / 2 - 0.3].map((v) => a + v);
+    rastilho(m, e, a);
+    for (const g of angs) linhaCurta(m, e, g, 190, 14, 'foguete');
+    e.fase.faz = null;
+    const fim = e.fase.t;
+    e.fase = { t: B.chefe.aviso, fim: fim - B.chefe.aviso + 0.3, faz: () => { for (const g of angs) tiro(m, e, g, q.vel, q.raio, 'foguete', 'saojoao'); } };
+  },
+  pipa(m, e) { linhada(m, e, m.sorte.n() < 0.5 ? -1 : 1, 0, 2, 'pipa'); },
+  rabiola(m, e) { linhada(m, e, m.sorte.n() < 0.5 ? -1 : 1, 0, e.bravo ? 4 : 3, 'rabiola'); },
+  punhais(m, e) {
+    // dois cortes lado a lado: o meio é seguro
+    const q = B.chefe.punhais, a = mira(m, e), nx = -Math.sin(a) * q.afasta, ny = Math.cos(a) * q.afasta, comp = dist(e, m.heroi) + 150;
+    const fs = [-1, 1].map((s) => ({ x: e.x + nx * s, y: e.y + ny * s, x2: e.x + nx * s + Math.cos(a) * comp, y2: e.y + ny * s + Math.sin(a) * comp }));
+    for (const f of fs) novoAviso(m, { forma: 'faixa', ...f, larg: q.larg, t: q.aviso, dono: e.id, fonte: 'punhais', visual: 'corte' });
+    e.fase = { t: q.aviso, fim: 0.35, faz: () => { for (const f of fs) evento(m, 'corte', { ...f, larg: q.larg, fonte: 'chefe' }); } };
+  },
+  fita(m, e) {
+    // três fitas em triângulo: fique no meio ou saia antes
+    const q = B.chefe.fita, h = m.heroi, a = m.sorte.entre(0, 6.28), ps = [0, 1, 2].map((i) => ({ x: h.x + Math.cos(a + i * 2.094) * q.longe, y: h.y + Math.sin(a + i * 2.094) * q.longe }));
+    const fs = ps.map((p, i) => ({ x: p.x, y: p.y, x2: ps[(i + 1) % 3].x, y2: ps[(i + 1) % 3].y }));
+    for (const f of fs) novoAviso(m, { forma: 'faixa', ...f, larg: q.larg, t: q.aviso, dono: e.id, fonte: 'fita', visual: 'corte' });
+    e.fase = { t: q.aviso, fim: 0.35, faz: () => { for (const f of fs) evento(m, 'corte', { ...f, larg: q.larg, fonte: 'chefe' }); } };
+  },
   balao(m, e) {
     // três balões, um atrás do outro, onde a pessoa vai estar
     const q = B.chefe.balao, h = m.heroi;
@@ -167,6 +196,41 @@ const GOLPES = {
   },
 };
 
+/** @param {Mundo} m @param {Inimigo} e @param {number} i @param {number} total */
+function anelar(m, e, i, total) {
+  const q = B.chefe.onda;
+  if (!i) novoAviso(m, { forma: 'circulo', x: e.x, y: e.y, r: q.aneis[0], t: q.batida, dono: e.id, fonte: 'onda', visual: 'sino' });
+  else novoAviso(m, { forma: 'anel', x: e.x, y: e.y, r1: q.aneis[i - 1], r: q.aneis[i], t: q.batida, dono: e.id, fonte: 'onda', visual: 'sino' });
+  e.fase = { t: q.batida, fim: i < total - 1 ? 0.02 : 0.3, faz: () => evento(m, 'ondaChefe', { x: e.x, y: e.y, r: q.aneis[i], n: i }), depois: i < total - 1 ? () => anelar(m, e, i + 1, total) : null };
+}
+
+/** @param {Mundo} m @param {Inimigo} e @param {number} a @param {number} i */
+function ramos(m, e, a, i) {
+  const q = B.chefe.ervas, ultima = i >= (e.bravo ? 2 : 1), t = q.avisos[Math.min(i, 1)];
+  const ps = [0, 1, 2].map((k) => ({ x: e.x + Math.cos(a + k * 2.094) * q.longe, y: e.y + Math.sin(a + k * 2.094) * q.longe }));
+  for (const p of ps) novoAviso(m, { forma: 'circulo', ...p, r: q.raio, t, dono: e.id, fonte: 'ervas', visual: 'erva' });
+  e.fase = { t, fim: ultima ? 0.3 : 0.02, faz: () => evento(m, 'ervasChefe', { x: e.x, y: e.y, em: ps, r: q.raio }), depois: ultima ? null : () => ramos(m, e, a + 1.047, i + 1) };
+}
+
+/** Pólvora em linha: estoura um monte depois do outro. @param {Mundo} m @param {Inimigo} e @param {number} a */
+function rastilho(m, e, a) {
+  const q = B.chefe.polvora;
+  for (let i = 0; i < q.passos; i++) {
+    const d = 46 + i * q.vao, p = { x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d };
+    if (p.x < 8 || p.y < 8 || p.x > B.arena.l - 8 || p.y > B.arena.a - 8) continue;
+    novoAviso(m, { forma: 'circulo', ...p, r: q.raio, t: q.primeiro + i * q.cada, dono: e.id, fonte: 'polvora', visual: 'pavio' });
+  }
+  e.fase = { t: q.primeiro + (q.passos - 1) * q.cada, fim: 0.3 };
+}
+
+/** A linha da pipa varre um lado e volta pelo outro. @param {Mundo} m @param {Inimigo} e @param {number} lado @param {number} i @param {number} vezes @param {string} fonte */
+function linhada(m, e, lado, i, vezes, fonte) {
+  const q = B.chefe.pipa, a = mira(m, e) + lado * q.lado, t = q.avisos[Math.min(i, 1)];
+  e.ang = a;
+  novoAviso(m, { forma: 'arco', x: e.x, y: e.y, r: q.raio, ang: a, abre: q.abre, t, dono: e.id, fonte, visual: 'talho' });
+  e.fase = { t, fim: i < vezes - 1 ? 0.04 : 0.3, faz: () => evento(m, 'linhada', { x: e.x, y: e.y, ang: a, abre: q.abre, r: q.raio, lado }), depois: i < vezes - 1 ? () => linhada(m, e, -lado, i + 1, vezes, fonte) : null };
+}
+
 /** Facão largo; bravo, emenda um segundo golpe. @param {Mundo} m @param {Inimigo} e @param {number} aviso @param {boolean} emenda */
 function talho(m, e, aviso, emenda) {
   const q = B.chefe.talho, a = mira(m, e);
@@ -256,7 +320,7 @@ export function passoChefe(m, e, dt) {
   if (e.est === 'golpe') {
     const f = e.fase;
     if (f.t > 0) {
-      f.t -= dt;
+      f.t -= dt / c.folga[m.andar - 1]; // no mesmo passo dos avisos dele
       if (f.t <= 0 && f.faz) f.faz();
       return;
     }

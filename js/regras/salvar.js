@@ -5,7 +5,7 @@ import { PODERES } from './poderes.js';
 import { anotacaoVazia, ULTIMA } from './partida.js';
 import { HEROIS } from './linhagem.js';
 
-export const VERSAO = 2;
+export const VERSAO = 3;
 export const LIMITE = 90 * 1024; // folga abaixo dos 100 KB do Playloop
 export const MAX_FOLHETOS = 60;
 
@@ -30,6 +30,8 @@ export const MIGRACOES = {
     const c = (/** @type {any} */ l) => (Array.isArray(l) ? l.map((q) => (q && typeof q === 'object' ? { ...q, heroi: 'zefa', marcos: [q.poderes] } : q)) : l);
     return { ...d, versao: 2, heroi: 'zefa', linhagem: c(d.linhagem), folhetos: c(d.folhetos), partida: d.partida ? { ...d.partida, heroi: 'zefa', marcos: [] } : null };
   },
+  // versão 2: ainda não havia a Noite, Tião e Quitéria; os campeões de dois andares continuam valendo
+  2: (d) => ({ ...d, versao: 3 }),
 };
 
 const num = (/** @type {any} */ v, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ padrao) =>
@@ -90,7 +92,7 @@ export function lerDados(bruto) {
     futuro: false,
     dados: {
       versao: VERSAO, partida: lerPartida(d.partida), linhagem: lista(d.linhagem).slice(-3), folhetos: lista(d.folhetos).slice(-MAX_FOLHETOS), proezas,
-      vistos: Array.isArray(d.vistos) ? [...new Set(d.vistos.filter((/** @type {any} */ x) => typeof x === 'string' && x.length < 20))].slice(0, 40) : [],
+      vistos: Array.isArray(d.vistos) ? [...new Set(d.vistos.filter((/** @type {any} */ x) => typeof x === 'string' && x.length < 20))].slice(0, 90) : [],
       heroi: lerHeroi(d.heroi), partidas: int(d.partidas, 0, 1e9, 0), vitorias: int(d.vitorias, 0, 1e9, 0),
       melhorSala: int(d.melhorSala, 0, ULTIMA, 0), melhorPontos: int(d.melhorPontos, 0, 1e9, 0),
     },

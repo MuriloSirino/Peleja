@@ -3,13 +3,21 @@
 // Durante a partida o jogo só copia essas imagens.
 import { criarSorteio } from '../regras/sorteio.js';
 
-export const COR = { papel: '#efe0bd', tinta: '#1b1512', heroi: '#17608a', vida: '#d5361f', apagado: '#b9a988' };
-/** A cor do perigo muda com o andar: vermelho no Sertão, verde amarelado na Mata (longe do azul do herói). */
-const PERIGOS = ['#d5361f', '#4d8400'];
-/** Quem importa "perigo" enxerga sempre a cor do andar em uso. */
-export let perigo = PERIGOS[0], andarDaCor = 1;
+/** Dia: tinta preta em papel creme. Noite: tudo ao contrário, com um azul mais claro para o herói. */
+const DIA = { papel: '#efe0bd', tinta: '#1b1512', heroi: '#17608a', vida: '#d5361f', apagado: '#b9a988' };
+const NOITE = { papel: '#1b1512', tinta: '#efe0bd', heroi: '#6cc0f2', vida: '#e8452c', apagado: '#6d6250' };
+/** As cores do andar em uso. */
+export const COR = { ...DIA };
+/** A cor do perigo muda com o andar: vermelho no Sertão, verde amarelado na Mata, laranja vivo no preto da Noite. */
+const PERIGOS = ['#d5361f', '#4d8400', '#ff7a1f'];
+/** Quem importa estes nomes enxerga sempre as cores do andar em uso. */
+export let perigo = PERIGOS[0], papel = DIA.papel, tinta = DIA.tinta, heroi = DIA.heroi, andarDaCor = 1;
 /** @param {number} andar */
-export function usarCor(andar) { andarDaCor = andar; perigo = PERIGOS[andar - 1] || PERIGOS[0]; return perigo; }
+export function usarCor(andar) {
+  andarDaCor = andar; perigo = PERIGOS[andar - 1] || PERIGOS[0];
+  Object.assign(COR, andar === 3 ? NOITE : DIA); ({ papel, tinta, heroi } = COR);
+  return perigo;
+}
 
 const N = 256;
 /** Ruído suave que se repete a cada 256 pontos. @param {number} semente @param {number} celula */
@@ -83,12 +91,12 @@ export function gravar(o) {
   }
   if (contorno <= 0) { c.setTransform(1, 0, 0, 1, 0, 0); c.putImageData(para, 0, 0); return { img: liso, x: o.x, y: o.y, l: L / res, a: A / res }; }
   // contorno de papel: separa a figura do que estiver atrás
-  const tinta = tela(L, A); pincel(tinta).putImageData(para, 0, 0);
+  const figura = tela(L, A); pincel(figura).putImageData(para, 0, 0);
   const sombra = tela(L, A), s = pincel(sombra);
   s.drawImage(liso, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = corContorno; s.fillRect(0, 0, L, A);
   const fim = tela(L, A), k = pincel(fim);
   for (let i = 0; i < 12; i++) k.drawImage(sombra, Math.cos(i * 0.5236) * contorno * res, Math.sin(i * 0.5236) * contorno * res);
-  k.drawImage(tinta, 0, 0);
+  k.drawImage(figura, 0, 0);
   return { img: fim, x: o.x, y: o.y, l: L / res, a: A / res };
 }
 

@@ -1,10 +1,9 @@
 // @ts-check
 // Os bichos e as árvores da Mata. Pés em (0,0), olhando para a direita.
-import { COR, perigo as V, poli, massa, risco, talho, bola, estrela } from './tinta.js';
+import { papel as P, tinta as T, perigo as V, poli, massa, risco, talho, bola, estrela } from './tinta.js';
 import { chama } from './bonecos.js';
 
 /** @typedef {CanvasRenderingContext2D} C */
-const { papel: P, tinta: T } = COR;
 
 /** Curupira: menino de cabelo em fogo e pés virados. @param {C} c @param {{pose:'moita'|'arma'|'fora', q?:number}} o */
 export function curupira(c, o) {

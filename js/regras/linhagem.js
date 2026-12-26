@@ -5,10 +5,12 @@ import { FUSOES, resumir } from './poderes.js';
 import { B } from './balanco.js';
 import { copiar } from './partida.js';
 
-/** Quem desce. "art" e "ela" acertam os textos. @type {Record<string, {nome:string, oficio:string, texto:string, art:string, ela:string, dela:string}>} */
+/** Quem desce. "art" e "ela" acertam os textos; "golpe" é o ataque como chefe; "sala", a que se chega para ele aparecer. @type {Record<string, {nome:string, oficio:string, texto:string, art:string, ela:string, dela:string, golpe:string, sala:number}>} */
 export const HEROIS = {
-  zefa: { nome: 'Zefa', oficio: 'cangaceira', texto: 'Facão de perto: chegue, corte e saia.', art: 'a', ela: 'ela', dela: 'dela' },
-  damiao: { nome: 'Damião', oficio: 'vaqueiro', texto: 'Laça de longe. Dê a volta e junte todos.', art: 'o', ela: 'ele', dela: 'dele' },
+  zefa: { nome: 'Zefa', oficio: 'cangaceira', texto: 'Facão de perto: chegue, corte e saia.', art: 'a', ela: 'ela', dela: 'dela', golpe: 'talho', sala: 0 },
+  damiao: { nome: 'Damião', oficio: 'vaqueiro', texto: 'Laça de longe. Dê a volta e junte todos.', art: 'o', ela: 'ele', dela: 'dele', golpe: 'lacada', sala: 5 },
+  tiao: { nome: 'Tião', oficio: 'sanfoneiro', texto: 'Vire quando o anel fechar no pé: a onda cresce.', art: 'o', ela: 'ele', dela: 'dele', golpe: 'onda', sala: 6 },
+  quiteria: { nome: 'Quitéria', oficio: 'rezadeira', texto: 'Passe pelo meio da horda: as ervas giram mais.', art: 'a', ela: 'ela', dela: 'dela', golpe: 'ervas', sala: 8 },
 };
 
 /**
@@ -31,6 +33,11 @@ export const LENDAS = [
     poderes: [{ id: 'laco', nivel: 2 }, { id: 'espinho', nivel: 1 }, { id: 'vela', nivel: 2 }, { id: 'redemoinho', nivel: 2 }],
     habitos: { dist: 150, lado: -0.2, parado: 0.1 },
   },
+  {
+    nome: 'Donana da Noite Funda', heroi: 'quiteria', lenda: true, semente: 37, numero: 0, marcos: [],
+    poderes: [{ id: 'vela', nivel: 2 }, { id: 'sino', nivel: 2 }, { id: 'polvora', nivel: 2 }, { id: 'terco', nivel: 3 }, { id: 'punhais', nivel: 1 }],
+    habitos: { dist: 78, lado: 0.1, parado: 0.36 },
+  },
 ];
 
 const EPITETOS = /** @type {Record<string, string>} */ ({
@@ -39,6 +46,7 @@ const EPITETOS = /** @type {Record<string, string>} */ ({
   boitata: 'do Boitatá', cortavento: 'Corta-Vento',
   balao: 'do Balão Aceso', laco: 'da Volta Fechada', espinho: 'do Mandacaru', vela: 'da Vela Acesa',
   curral: 'do Curral', procissao: 'da Procissão',
+  polvora: 'da Pólvora', pipa: 'da Pipa Brava', punhais: 'dos Dois Punhais', fita: 'da Fita Benta', saojoao: 'de São João', rabiola: 'da Rabiola',
 });
 
 /** Resume as anotações da partida em três hábitos. @param {import('./partida.js').Anotacao} a @returns {Habitos} */
@@ -71,7 +79,7 @@ export function epiteto(poderes, heroi = 'zefa') {
   const f = Object.keys(FUSOES).find((k) => fusao[k]);
   if (f) return EPITETOS[f];
   const p = poderes.slice().sort((a, b) => b.nivel - a.nivel)[0];
-  if (p && p.id === 'amolado' && heroi === 'damiao') return 'do Ferrão Ligeiro';
+  if (p && p.id === 'amolado' && heroi !== 'zefa') return /** @type {Record<string,string>} */ ({ damiao: 'do Ferrão Ligeiro', tiao: 'do Fole Ligeiro', quiteria: 'dos Ramos Ligeiros' })[heroi];
   return p ? EPITETOS[p.id] : 'de Mão Limpa';
 }
 

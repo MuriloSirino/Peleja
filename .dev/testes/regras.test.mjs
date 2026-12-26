@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { B } from '../../js/regras/balanco.js';
-import { criarMundo, passo, estreias, estreiasDaMata, montarOndas } from '../../js/regras/mundo.js';
+import { criarMundo, passo, estreias, estreiasDaMata, estreiasDaNoite, montarOndas } from '../../js/regras/mundo.js';
 import { novaPartida, ofertas, proximaSala } from '../../js/regras/partida.js';
-import { LENDAS, fraquezaDe, coroar, chefeDoAndar, comArtigo, resumirHabitos, novoCampeao, titulo } from '../../js/regras/linhagem.js';
+import { LENDAS, fraquezaDe, coroar, chefeDoAndar, comArtigo, HEROIS, resumirHabitos, novoCampeao, titulo } from '../../js/regras/linhagem.js';
 import { novoInimigo, ferirInimigo, novoAviso, novoTiro, distAviso, ferirHeroi } from '../../js/regras/acoes.js';
 import { FUSOES, PODERES, somarPoder, resumir } from '../../js/regras/poderes.js';
 import { jogar, criarRobo } from '../robo.mjs';
@@ -126,9 +126,9 @@ test('as portas oferecem três poderes diferentes e avisam a fusão', () => {
   }
   assert.ok(avisou > 100); assert.equal(ofertas({ ...novaPartida(1), sala: 4 }, [])[0].niveis, 2);
 });
-test('os 12 poderes existem, três por família, e nenhuma fusão usa o mesmo poder duas vezes', () => {
+test('os 16 poderes existem, quatro por família, e nenhuma fusão usa o mesmo poder duas vezes', () => {
   const f = {}; for (const p of Object.values(PODERES)) f[p.familia] = (f[p.familia] || 0) + 1;
-  assert.deepEqual(f, { fogo: 3, vento: 3, ferro: 3, reza: 3 });
+  assert.deepEqual(f, { fogo: 4, vento: 4, ferro: 4, reza: 4 });
   const usados = Object.values(FUSOES).flatMap((x) => x.de); assert.equal(new Set(usados).size, usados.length);
 });
 test('balão: andar reto solta; andar em zigue-zague não', () => {
@@ -167,12 +167,12 @@ test('o laço de Damião alcança longe, puxa e aperta mais quando há mais gent
   const z = vazio(); pronto(z, 'corpo', 110, 0).tonto = 9; passo(z, { x: 0, y: 0 }); assert.ok(!z.eventos.some((q) => q.tipo === 'facao'), 'o facão de Zefa não chega lá');
 });
 test('encostar em quem espera troca de herói, e a partida guarda a troca', () => {
-  const p = novaPartida(4), m = criarMundo(p, LENDAS[0], 'damiao'); m.ondas = [{ t: 999, tipo: 'corpo', n: 1, e: 0 }];
-  rodar(m, 1.2, (w) => (w.outro && w.outro.armado ? { x: w.outro.x - w.heroi.x, y: w.outro.y - w.heroi.y } : { x: 0, y: 0 }));
-  assert.equal(m.heroi.tipo, 'damiao'); assert.equal(m.outro.heroi, 'zefa');
+  const p = novaPartida(4), m = criarMundo(p, LENDAS[0], ['damiao', 'tiao', 'quiteria']); m.ondas = [{ t: 999, tipo: 'corpo', n: 1, e: 0 }];
+  rodar(m, 1.2, (w) => { const o = w.outros[0]; return o && o.armado ? { x: o.x - w.heroi.x, y: o.y - w.heroi.y } : { x: 0, y: 0 }; });
+  assert.equal(m.heroi.tipo, 'damiao'); assert.deepEqual(m.outros.map((o) => o.heroi), ['zefa', 'tiao', 'quiteria']);
   m.escolha = { id: 'sino', niveis: 1 }; assert.equal(proximaSala(p, m).heroi, 'damiao');
-  m.mudarPoderes([{ id: 'sino', nivel: 1 }]); rodar(m, 0.1); assert.equal(m.outro, null, 'depois do primeiro poder, vai embora');
-  assert.equal(criarMundo({ ...p, sala: 2 }, LENDAS[0], 'damiao').outro, null);
+  m.mudarPoderes([{ id: 'sino', nivel: 1 }]); rodar(m, 0.1); assert.deepEqual(m.outros, [], 'depois do primeiro poder, vai embora');
+  assert.deepEqual(criarMundo({ ...p, sala: 2 }, LENDAS[0], ['damiao']).outros, []);
 });
 
 // ---- Mata
@@ -215,6 +215,68 @@ test('encantados: um se divide em dois, outro guarda os vizinhos', () => {
   ferirInimigo(n, v, 10); assert.ok(v.vidaTotal - v.vida < 2); ferirInimigo(n, s, 999); passo(n, { x: 0, y: 0 }); assert.ok(!v.guardado);
 });
 
+// ---- Noite
+test('na Noite, os quatro estreiam um por sala, sozinhos, com no máximo três tipos', () => {
+  for (let s = 0; s < 200; s++) {
+    assert.equal(new Set(estreiasDaNoite(s)).size, 4); const conhecidos = new Set(['corpo']);
+    for (let sala = 11; sala <= 14; sala++) { const o = montarOndas({ ...novaPartida(s), sala }), t = new Set(o.map((x) => x.tipo)); assert.ok(t.size <= 3); assert.equal(o[0].n, 1); assert.ok(!conhecidos.has(o[0].tipo)); t.forEach((x) => conhecidos.add(x)); }
+  }
+});
+test('lobisomem dá dois saltos seguidos e cansa; com o herói ferido, avisa por menos tempo', () => {
+  const saltos = (vida) => { const m = vazio([], 11), e = pronto(m, 'lobisomem', 120, 0); m.heroi.vida = vida; m.heroi.golpeT = 99; const l = []; rodar(m, 2.4, (w) => { for (const q of w.eventos.splice(0)) if (q.tipo === 'aviso') l.push(q.t); w.heroi.protecao = 1; return { x: 0, y: 1 }; }); assert.equal(e.est, 'cansa'); return l; };
+  const a = saltos(5), b = saltos(2); assert.equal(a.length, 2); assert.ok(b[0] < a[0] && b[1] < a[1]); assert.ok([...a, ...b].every((t) => t >= 0.6));
+});
+test('cuca joga poças que não ferem, mas deixam o passo pesado', () => {
+  const m = vazio([], 11), e = pronto(m, 'cuca', 150, 0); m.heroi.golpeT = 99; rodar(m, 1.2, { x: 1, y: 0 }); assert.equal(m.pocas.length, 3); assert.equal(m.heroi.vida, 5); e.espera = 99;
+  Object.assign(m.pocas[0], { x: m.heroi.x, y: m.heroi.y }); const x = m.heroi.x; rodar(m, 0.1, { x: 1, y: 0 }); assert.ok(m.heroi.x - x < 0.1 * B.heroi.vel * 0.6);
+  rodar(m, B.cuca.dura + 0.1); assert.equal(m.pocas.length, 0);
+});
+test('cabra-cabriola se divide em três cabritos, que não se dividem mais', () => {
+  const m = vazio([], 11), e = pronto(m, 'cabra', 200, 0); m.heroi.golpeT = 99; ferirInimigo(m, e, 999); const f = m.inimigos.filter((o) => o.tipo === 'cabrito'); assert.equal(f.length, 3);
+  f.forEach((o) => ferirInimigo(m, o, 99)); assert.ok(f.every((o) => o.morto)); assert.equal(m.inimigos.filter((o) => !o.morto).length, 0);
+});
+test('alma penada: só é vista perto, na luz dos passos ou do fogo; o fogo a segura', () => {
+  const m = vazio([], 11), e = pronto(m, 'penada', 150, 0); e.espera = 99; e.lugar = 0; m.heroi.golpeT = 99; passo(m, { x: 0, y: 0 }); assert.ok(!ferirInimigo(m, e, 1), 'longe, não existe');
+  e.x = m.heroi.x + 60; passo(m, { x: 0, y: 0 }); assert.ok(ferirInimigo(m, e, 1), 'perto, aparece');
+  const n = vazio([], 11), f = pronto(n, 'penada', 0, 0); f.espera = 99; n.heroi.golpeT = 99; rodar(n, 1, (w) => { Object.assign(f, { x: 280, y: 440, luz: 0 }); void w; return { x: 1, y: 0 }; }); passo(n, { x: 1, y: 0 }); assert.ok(f.luz > 0, 'o caminho recente ilumina');
+  const q = vazio([{ id: 'brasa', nivel: 3 }], 11), g = pronto(q, 'penada', 60, 0); q.heroi.golpeT = 99; rodar(q, 0.9, { x: 0, y: 1 }); const c = q.fogos[0]; Object.assign(g, { x: c.x, y: c.y, est: 'anda' }); const x = g.x; rodar(q, 0.4, { x: 0, y: 1 }); assert.ok(g.presa); assert.ok(Math.abs(g.x - x) < 1);
+});
+
+// ---- Tião e Quitéria
+test('Tião: virar na batida aumenta a onda; virar fora dela ou não virar, não', () => {
+  const dancar = (fase, s = 6) => { const m = vazio([], 1, 'tiao'); let a = 0, virou = false; rodar(m, s, (w) => { const h = w.heroi, d = Math.abs(h.batida - fase) < 0.03; if (d && !virou) a += Math.PI / 2; virou = d; return { x: Math.cos(a), y: Math.sin(a) }; }); return m; };
+  const certo = dancar(0.05), errado = dancar(B.tiao.batida / 2), reto = vazio([], 1, 'tiao'); rodar(reto, 3, { x: 1, y: 0 });
+  assert.equal(certo.heroi.compasso, 4); assert.equal(errado.heroi.compasso, 0); assert.equal(reto.heroi.compasso, 0);
+  const o = certo.eventos.filter((q) => q.tipo === 'sanfona'); assert.ok(o[o.length - 1].r > o[0].r * 1.4); assert.ok(o.length >= 7, 'uma onda por batida');
+  const roda = vazio([], 1, 'tiao'); rodar(roda, 6, (w, i) => ({ x: Math.cos(i * 0.05), y: Math.sin(i * 0.05) })); assert.ok(roda.heroi.compasso <= 1, 'rodar sem parar não engana o ritmo');
+});
+test('Quitéria: quanto mais gente em volta, mais depressa e mais forte giram as ervas', () => {
+  const dano = (n) => { const m = vazio([], 1, 'quiteria'), l = Array.from({ length: n }, (_, i) => { const a = i / n * 6.28, e = pronto(m, 'mapinguari', Math.cos(a) * 60, Math.sin(a) * 60); e.vida = 1e5; e.est = 'boca'; e.t = 99; return e; }); rodar(m, 3); return (1e5 - l[0].vida); };
+  assert.ok(dano(5) > dano(1) * 1.5); const m = vazio([], 1, 'quiteria'); rodar(m, 0.1); assert.equal(m.heroi.ervas.length, 3);
+});
+
+// ---- poderes da Noite
+test('Pólvora: quem cai deixa um monte; passar por cima estoura em cadeia', () => {
+  const m = vazio([{ id: 'polvora', nivel: 1 }]); m.heroi.golpeT = 99; for (const d of [60, 110, 160]) { const e = pronto(m, 'corpo', d, 0); e.levantou = true; ferirInimigo(m, e, 99); } rodar(m, 0.6); assert.equal(m.polvoras.length, 3);
+  const v = pronto(m, 'mapinguari', 190, 0); v.espera = 99; v.ang = 0; v.est = 'boca'; v.t = 99; rodar(m, 1.2, (w) => ({ x: w.heroi.x < 330 ? 1 : 0, y: 0 })); assert.equal(m.polvoras.length, 0); assert.equal(m.eventos.filter((q) => q.polvora).length, 3); assert.ok(v.vida < v.vidaTotal);
+});
+test('Pipa: a linha só corta esticada', () => {
+  const m = vazio([{ id: 'pipa', nivel: 1 }]); m.heroi.golpeT = 999; rodar(m, 1); const e = pronto(m, 'caipora', 0, 60); e.tonto = 99; rodar(m, 0.5); assert.equal(e.vida, e.vidaTotal, 'parado, não corta');
+  m.heroi.y = 300; m.heroi.pipa = null; e.x = 280; e.y = 440; rodar(m, 2, { x: 0, y: 1 }); assert.ok(e.vida < e.vidaTotal);
+});
+test('Punhais: passar no meio de dois fere os dois; passar por fora, não', () => {
+  const caso = (dx) => { const m = vazio([{ id: 'punhais', nivel: 1 }]); m.heroi.golpeT = 999; const l = [-40, 40].map((x) => { const e = pronto(m, 'caipora', x + dx, 60); e.tonto = 99; return e; }); rodar(m, 0.8, { x: 0, y: 1 }); return l.filter((e) => e.vida < e.vidaTotal).length; };
+  assert.equal(caso(0), 2); assert.equal(caso(70), 0);
+});
+test('Fita Benta: quando um amarrado cai, os outros sentem', () => {
+  const m = vazio([{ id: 'fita', nivel: 1 }]); m.heroi.golpeT = 999; const l = [25, -25, 150].map((x) => { const e = pronto(m, 'caipora', x, 0); e.tonto = 99; return e; }); rodar(m, 0.1); assert.deepEqual(l.map((e) => e.fita), [true, true, false]);
+  ferirInimigo(m, l[0], 999); rodar(m, 0.1); assert.equal(l[1].vidaTotal - l[1].vida, 12); assert.equal(l[2].vida, l[2].vidaTotal);
+});
+test('São João solta foguetes dos estouros, e a Rabiola amarra quem a linha corta', () => {
+  const m = vazio([{ id: 'polvora', nivel: 1 }, { id: 'buscape', nivel: 1 }]); assert.ok(m.heroi.fusao.saojoao); m.heroi.golpeT = 99; const e = pronto(m, 'corpo', 40, 0); e.levantou = true; ferirInimigo(m, e, 99); rodar(m, 0.5); rodar(m, 0.4, { x: 1, y: 0 }); assert.ok(m.tiros.some((t) => t.fonte === 'saojoao'));
+  const n = vazio([{ id: 'pipa', nivel: 1 }, { id: 'fita', nivel: 1 }]); n.heroi.golpeT = 999; n.heroi.y = 300; const o = pronto(n, 'caipora', 40, 140); o.tonto = 99; o.x = n.heroi.x + 42; rodar(n, 1.5, { x: 0, y: 1 }); void o; assert.ok(n.heroi.fusao.rabiola);
+});
+
 // ---- rival, chefe e linhagem
 test('o rival rouba e foge; alcançá-lo devolve o prêmio', () => {
   const m = vazio([{ id: 'sino', nivel: 1 }]); m.premioFeito = false; m.heroi.vida = 3; m.tempo = 20;
@@ -230,14 +292,14 @@ test('a vida do chefe tem teto e ele usa os poderes do campeão', () => {
   assert.ok(m.chefe.vidaTotal <= B.chefe.vidaMaxima[0]); assert.equal(m.chefe.golpes.length, Object.keys(PODERES).length + Object.keys(FUSOES).length);
   const n = criarMundo({ ...novaPartida(1), sala: 5 }, LENDAS[0]); assert.deepEqual([...n.chefe.golpes].sort(), ['amolado', 'brasa', 'sino']);
 });
-test('todo golpe de chefe funciona e a brecha sempre vem, com Zefa e com Damião', () => {
+test('todo golpe de chefe funciona e a brecha sempre vem, com os quatro heróis', () => {
   const casos = [...Object.keys(PODERES).map((id) => [id, [id]]), ...Object.entries(FUSOES).map(([id, f]) => [id, f.de])];
   casos.forEach(([id, ps], k) => [{ dist: 60, lado: 0, parado: 0 }, { dist: 160, lado: 0, parado: 0 }, { dist: 95, lado: -1, parado: 0 }, { dist: 95, lado: 0, parado: 0.9 }].forEach((h, j) => {
-    const heroi = (k + j) % 2 ? 'zefa' : 'damiao';
-    const m = criarMundo({ ...novaPartida(7), sala: j % 2 ? 5 : 10 }, { ...LENDAS[0], heroi, poderes: ps.map((q) => ({ id: q, nivel: 3 })), habitos: h }), robo = criarRobo('bom', 1);
+    const heroi = Object.keys(HEROIS)[(k + j) % 4];
+    const m = criarMundo({ ...novaPartida(7), sala: [5, 10, 15, 15][j] }, { ...LENDAS[0], heroi, poderes: ps.map((q) => ({ id: q, nivel: 3 })), habitos: h }), robo = criarRobo('bom', 1);
     m.heroi.vida = 99; let b = 0; const usados = new Set();
     for (let i = 0; i < 60 * 30; i++) { passo(m, robo(m)); m.chefe.vida = Math.max(m.chefe.vida, 200); if (m.chefe.golpe) usados.add(m.chefe.golpe); if (m.eventos.some((e) => e.tipo === 'brecha')) b++; m.eventos.length = 0; }
-    assert.ok(b >= 2, `${id} ${JSON.stringify(h)}: brechas ${b}`); assert.ok(usados.has(id), id); assert.ok(usados.has(heroi === 'zefa' ? 'talho' : 'lacada'));
+    assert.ok(b >= 2, `${id} ${JSON.stringify(h)}: brechas ${b}`); assert.ok(usados.has(id), id); assert.ok(usados.has(HEROIS[heroi].golpe));
   }));
 });
 test('ponto fraco vem do hábito', () => {
@@ -247,16 +309,19 @@ test('ponto fraco vem do hábito', () => {
 });
 test('vencer coroa o campeão, que vira o chefe do último andar', () => {
   let r, s = 1; do r = jogar('bom', s++); while (!r.venceu);
-  const l = coroar([], r.campeao); assert.deepEqual(chefeDoAndar(l, 2).poderes, r.poderes); assert.equal(chefeDoAndar(l, 1), LENDAS[0], 'lugar vazio fica com a lenda');
-  assert.equal(r.campeao.marcos.length, 2); assert.match(titulo(r.campeao), /^A peleja de Zefa com a Zefa /);
+  const l = coroar([], r.campeao); assert.deepEqual(chefeDoAndar(l, 3).poderes, r.poderes); assert.deepEqual([chefeDoAndar(l, 1), chefeDoAndar(l, 2)], LENDAS.slice(0, 2), 'lugar vazio fica com a lenda');
+  assert.equal(r.campeao.marcos.length, 3); assert.match(titulo(r.campeao), /^A peleja de Zefa com a Zefa /);
   assert.equal(coroar(coroar(coroar(l, r.campeao), r.campeao), r.campeao).length, 3);
 });
 test('linhagem: o mais novo no último andar, o anterior desce e usa só os poderes daquele andar', () => {
   const c = (nome, heroi) => ({ ...LENDAS[0], nome, heroi, lenda: false, marcos: [[{ id: 'brasa', nivel: 1 }], [{ id: 'brasa', nivel: 1 }, { id: 'terco', nivel: 3 }]], poderes: [{ id: 'brasa', nivel: 1 }, { id: 'terco', nivel: 3 }] });
   const l = coroar(coroar([], c('Zefa do Triz', 'zefa')), c('Damião do Curral', 'damiao'));
-  assert.equal(chefeDoAndar(l, 2).nome, 'Damião do Curral'); assert.equal(chefeDoAndar(l, 1).nome, 'Zefa do Triz');
-  assert.deepEqual(chefeDoAndar(l, 1).poderes, [{ id: 'brasa', nivel: 1 }]); assert.equal(chefeDoAndar(l, 2).poderes.length, 2);
-  assert.equal(titulo(chefeDoAndar(l, 2), 'damiao'), 'A peleja de Damião com o Damião do Curral'); assert.equal(comArtigo(LENDAS[1]), 'Firmino Laço-Verde');
+  // campeões da Etapa 2 só têm dois marcos: na Noite, valem os poderes do fim
+  assert.equal(chefeDoAndar(l, 3).nome, 'Damião do Curral'); assert.equal(chefeDoAndar(l, 2).nome, 'Zefa do Triz'); assert.equal(chefeDoAndar(l, 1), LENDAS[0]);
+  assert.equal(chefeDoAndar(l, 3).poderes.length, 2);
+  const m3 = [1, 2, 3].map((n) => [{ id: 'brasa', nivel: n }]), t = ['A', 'B', 'C', 'D'].reduce((a, nome) => coroar(a, { ...c(nome, 'tiao'), marcos: m3 }), []);
+  assert.deepEqual([1, 2, 3].map((a) => [chefeDoAndar(t, a).nome, chefeDoAndar(t, a).poderes[0].nivel]), [['B', 1], ['C', 2], ['D', 3]], 'o mais antigo no Sertão, cada um com os poderes daquele andar');
+  assert.equal(titulo(chefeDoAndar(l, 3), 'damiao'), 'A peleja de Damião com o Damião do Curral'); assert.equal(comArtigo(LENDAS[1]), 'Firmino Laço-Verde');
 });
 test('vencer o chefe do Sertão devolve corações e abre as portas para a Mata', () => {
   const p = { ...novaPartida(5), sala: 5, vida: 2, poderes: [{ id: 'sino', nivel: 1 }] }, m = criarMundo(p, LENDAS[0]);
@@ -269,11 +334,16 @@ test('vencer o chefe do Sertão devolve corações e abre as portas para a Mata'
 test('justo: todo golpe avisa por 0,6 s ou mais e vem de dentro da tela', () => {
   let n = 0;
   for (let s = 0; s < 60; s++) for (const nome of ['iniciante', 'mediano']) {
-    const r = jogar(nome, s * 97 + 5, [], { heroi: s % 2 ? 'zefa' : 'damiao' }); assert.ok(!r.travou, 'sala travou');
+    const r = jogar(nome, s * 97 + 5, [], { heroi: Object.keys(HEROIS)[s % 4] }); assert.ok(!r.travou, 'sala travou');
     for (const g of r.golpes) { n++; assert.ok(g.avisou >= 0.6, `${g.fonte} avisou só ${g.avisou}`); assert.ok(Math.abs(g.dx) < 300 && Math.abs(g.dy) < 300, `${g.fonte} de longe ${g.dx},${g.dy}`); }
   }
   assert.ok(n > 200);
 });
-test('ficar parado sempre perde', () => {
-  for (let s = 0; s < 150; s++) { const r = jogar('parado', s); assert.ok(!r.venceu && !r.travou); }
+test('justo também na Mata e na Noite, com muitos poderes', () => {
+  const poderes = ['sino', 'brasa', 'terco', 'polvora'].map((id) => ({ id, nivel: 2 })); let n = 0;
+  for (let s = 0; s < 40; s++) { const r = jogar('iniciante', s * 31 + 2, [], { heroi: Object.keys(HEROIS)[s % 4], sala: s % 2 ? 11 : 6, poderes }); assert.ok(!r.travou); for (const g of r.golpes) { n++; assert.ok(g.avisou >= 0.6, `${g.fonte} avisou só ${g.avisou}`); assert.ok(Math.abs(g.dx) < 300 && Math.abs(g.dy) < 300, g.fonte); } }
+  assert.ok(n > 100);
+});
+test('ficar parado sempre perde, com qualquer herói', () => {
+  for (let s = 0; s < 160; s++) { const r = jogar('parado', s, [], { heroi: Object.keys(HEROIS)[s % 4] }); assert.ok(!r.venceu && !r.travou); }
 });

@@ -1,9 +1,8 @@
 // @ts-check
 // Damião, vaqueiro: gibão de couro, chapéu redondo e laço. Pés em (0,0), olhando para a direita.
-import { COR, perigo as V, poli, massa, risco, talho, bola, estrela } from './tinta.js';
+import { papel as P, tinta as T, perigo as V, poli, massa, risco, talho, bola, estrela } from './tinta.js';
 
 /** @typedef {CanvasRenderingContext2D} C */
-const { papel: P, tinta: T } = COR;
 
 /** Rolo de corda. @param {C} c @param {number} x @param {number} y @param {number} r @param {string} K */
 function rolo(c, x, y, r, K) {

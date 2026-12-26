@@ -3,7 +3,7 @@
 import { B } from './balanco.js';
 import { criarSorteio, misturar } from './sorteio.js';
 import { dist, difAng, angulo, prender, limitar } from './conta.js';
-import { evento, novoInimigo, ferirInimigo, ferirEmVolta, ferirHeroi, distAviso, raspou, vulneravel } from './acoes.js';
+import { evento, novoInimigo, ferirInimigo, ferirEmVolta, ferirAosPoucos, ferirHeroi, distAviso, raspou, vulneravel } from './acoes.js';
 import { passoInimigo, distribuirVez, separar } from './inimigos.js';
 import { passoPoderes, resumir, somarPoder } from './poderes.js';
 import { passoRival } from './rival.js';
@@ -15,10 +15,10 @@ import { andarDe, noAndar, ofertas, ULTIMA } from './partida.js';
 /**
  * @param {import('./partida.js').Partida} partida
  * @param {import('./linhagem.js').Campeao} campeao o rival, que é também o chefe
- * @param {string|null} [outro] herói que espera no começo da primeira sala; encostar nele troca
+ * @param {string[]} [outros] heróis que esperam no começo da primeira sala; encostar em um troca
  * @returns {Mundo}
  */
-export function criarMundo(partida, campeao, outro = null) {
+export function criarMundo(partida, campeao, outros = []) {
   const { l, a } = B.arena;
   const semente = misturar(partida.semente, partida.sala);
   const chefao = noAndar(partida.sala) === B.salasPorAndar;
@@ -26,7 +26,7 @@ export function criarMundo(partida, campeao, outro = null) {
     sala: partida.sala, andar: andarDe(partida.sala), ultima: partida.sala >= ULTIMA, tempo: 0, fase: chefao ? 'chefe' : 'luta', fim: /** @type {null|string} */ (null),
     sorte: criarSorteio(semente), sorteRival: criarSorteio(misturar(semente, 77)),
     campeao, partida, proximoId: 0, atacantes: B.atacantes[partida.sala - 1],
-    outro: outro && partida.sala === 1 ? { heroi: outro, x: l / 2 + B.troca.x, y: a / 2 + B.troca.y, armado: true } : null,
+    outros: (partida.sala === 1 ? outros : []).slice(0, 3).map((heroi, i) => ({ heroi, x: l / 2 + B.troca.lugares[i][0], y: a / 2 + B.troca.lugares[i][1], armado: true })),
     heroi: {
       tipo: partida.heroi, x: l / 2, y: chefao ? a * 0.42 : a / 2, vx: 0, vy: 0, r: B.heroi.raio, vida: partida.vida, protecao: 0, dor: 0,
       rumo: -Math.PI / 2, rumoAntes: /** @type {null|number} */ (null), andando: false, olha: 1, golpeT: 0, golpeAng: 0, golpes: 0, golpeEm: -9,
@@ -34,9 +34,12 @@ export function criarMundo(partida, campeao, outro = null) {
       esperaVento: 0, giro: 0, esperaRaspao: 0, carga: 0, chapeu: { est: 'cabeca', x: 0, y: 0, t: 0, idade: 0 },
       roda: 22, rodaAng: 0, sino: 0, cobra: { s: 0, gomos: [] }, ultimoGolpe: '',
       rumoReto: 0, reto: 0, correu: 0, parou: 0, acendeu: false, voltaDe: 0, esperaLaco: 0, almas: [],
+      antes: { x: l / 2, y: chefao ? a * 0.42 : a / 2 }, pipa: /** @type {any} */ (null), esperaPunhais: 0, lento: 0,
+      batida: B.tiao.batida, compasso: 0, dentro: 0, fora: 0, rumoPasso: /** @type {null|number} */ (null), contou: true,
+      ervas: /** @type {any[]} */ ([]), ervasAng: 0, aperto: 0, solta: 0,
     },
     poderes: partida.poderes.map((p) => ({ ...p })), pontos: partida.pontos,
-    inimigos: [], avisos: [], tiros: [], fogos: [], ventos: [], cobras: [], baloes: [], velas: [], currais: [], mortes: [], raspoes: [],
+    inimigos: [], avisos: [], tiros: [], fogos: [], ventos: [], cobras: [], baloes: [], velas: [], currais: [], polvoras: [], pocas: [], mortes: [], raspoes: [],
     eventos: [], golpes: [], derrubados: 0, onda: 0, ondas: /** @type {any[]} */ ([]),
     rival: /** @type {any} */ (null), premio: /** @type {any} */ (null), premioFeito: false,
     brinde: /** @type {any} */ (null), chefe: /** @type {any} */ (null), portas: /** @type {any[]} */ ([]), tPorta: 0, escolha: /** @type {any} */ (null),
@@ -66,11 +69,16 @@ export function estreiasDaMata(semente) {
   return criarSorteio(misturar(semente, 9393)).embaralhar(['curupira', 'caipora', 'mapinguari', 'saci']);
 }
 
+/** Na Noite também. @param {number} semente */
+export function estreiasDaNoite(semente) {
+  return criarSorteio(misturar(semente, 1717)).embaralhar(['lobisomem', 'cuca', 'cabra', 'penada']);
+}
+
 /** @param {import('./partida.js').Partida} partida */
 export function montarOndas(partida) {
-  const mata = andarDe(partida.sala) === 2, ordem = mata ? estreiasDaMata(partida.semente) : estreias(partida.semente);
+  const andar = andarDe(partida.sala), ordem = [estreias, estreiasDaMata, estreiasDaNoite][andar - 1](partida.semente);
   const s = criarSorteio(misturar(partida.semente, partida.sala, 9));
-  const vez = noAndar(partida.sala) - (mata ? 1 : 2);
+  const vez = noAndar(partida.sala) - (andar > 1 ? 1 : 2);
   const novo = ordem[vez];
   const outro = vez > 0 ? s.um(ordem.slice(0, vez)) : novo;
   return (B.salas[partida.sala - 1] || []).map((/** @type {any} */ o) => ({
@@ -123,6 +131,7 @@ function abrirPortas(m) {
   const h = m.heroi, p = B.portas;
   m.fase = 'portas';
   m.currais = [];
+  m.pocas = [];
   m.pontos += B.pontos.sala;
   m.fogos = m.fogos.filter((/** @type {any} */ f) => !f.mal);
   m.tiros = [];
@@ -153,6 +162,8 @@ function passoPortas(m, dt) {
 /** @param {Mundo} m @param {number} dt */
 function passoGolpe(m, dt) {
   const h = m.heroi, n = B.heroi;
+  if (h.tipo === 'tiao') { tocar(m, dt); return; }
+  if (h.tipo === 'quiteria') { benzer(m, dt); return; }
   h.golpeT -= dt;
   if (h.golpeT > 0) return;
   const forte = h.nivel.amolado && h.carga >= 1;
@@ -206,6 +217,55 @@ function lacar(m, forte) {
   // puxa para um ponto entre a roda e o herói, sem trazer ninguém para o colo
   const d = Math.max(1, dist(c, h)), k = Math.min(1, 62 / d), px = h.x + (c.x - h.x) * k, py = h.y + (c.y - h.y) * k;
   for (const e of na) ferirInimigo(m, e, dano, { fonte: 'facao', ang: Math.atan2(py - e.y, px - e.x), forca: Math.min(n.puxa * (h.bonus.vento ? 1.7 : 1), Math.hypot(px - e.x, py - e.y) * 9) });
+}
+
+/**
+ * Tião: uma onda por batida. O passo de dança (virar ou sair do lugar) dado na hora certa aumenta a próxima;
+ * passo fora da hora só não aumenta, e uma batida sem passo diminui.
+ * @param {Mundo} m @param {number} dt
+ */
+function tocar(m, dt) {
+  const h = m.heroi, n = B.tiao, topo = n.raio.length - 1;
+  if (!h.andando) h.rumoPasso = null;
+  else if (h.rumoPasso === null || Math.abs(difAng(h.rumo, h.rumoPasso)) > n.passo) {
+    h.rumoPasso = h.rumo;
+    if (Math.min(h.batida, n.batida - h.batida) <= n.janela) h.dentro++; else h.fora++;
+  }
+  h.batida -= dt;
+  if (!h.contou && n.batida - h.batida > n.janela) {
+    h.contou = true;
+    const antes = h.compasso;
+    if (h.dentro && !h.fora) h.compasso = Math.min(topo, h.compasso + 1);
+    else if (!h.dentro) h.compasso = Math.max(0, h.compasso - 1);
+    if (h.compasso !== antes) evento(m, 'compasso', { x: h.x, y: h.y, n: h.compasso, subiu: h.compasso > antes });
+    h.dentro = h.fora = 0;
+  }
+  if (h.batida > 0) return;
+  h.batida += n.batida; h.contou = false;
+  h.golpes++; h.golpeEm = m.tempo;
+  const forte = !!(h.nivel.amolado && h.carga >= 1), P = B.poderes.amolado;
+  const raio = n.raio[h.compasso] * (forte ? n.forte : h.bonus.ferro && h.golpes % B.familia.giroFerro === 0 ? n.terceira : 1);
+  if (forte) h.carga = 0;
+  evento(m, 'sanfona', { x: h.x, y: h.y, r: raio, n: h.compasso, forte });
+  ferirEmVolta(m, h.x, h.y, raio, n.dano[h.compasso] * (forte ? P.dano[h.nivel.amolado - 1] : 1), { fonte: 'facao', forca: h.bonus.vento ? B.familia.empurrao : n.empurrao });
+}
+
+/** Quitéria: ramos girando. No meio da horda, a roda aperta o passo. @param {Mundo} m @param {number} dt */
+function benzer(m, dt) {
+  const h = m.heroi, n = B.quiteria, P = B.poderes.amolado;
+  const viz = Math.min(n.vizinhos, m.inimigos.filter((/** @type {any} */ e) => vulneravel(e) && dist(e, h) < n.perto + e.r).length);
+  h.aperto += (viz - h.aperto) * Math.min(1, dt * 6);
+  h.ervasAng += (n.giro + n.porVizinho * h.aperto) * dt;
+  if (h.nivel.amolado && h.carga >= 1 && viz) { h.carga = 0; h.solta = n.dura; evento(m, 'ervas', { x: h.x, y: h.y, r: n.solta }); }
+  h.solta = Math.max(0, h.solta - dt);
+  const abre = Math.sin(Math.PI * h.solta / n.dura), raio = n.raio + (n.solta - n.raio) * abre;
+  const qtd = n.ramos + (h.bonus.ferro ? 1 : 0), dano = (n.dano + n.danoPorVizinho * h.aperto) * (h.solta > 0 ? P.dano[(h.nivel.amolado || 1) - 1] : 1);
+  h.ervas.length = 0;
+  for (let i = 0; i < qtd; i++) {
+    const a = h.ervasAng + i / qtd * Math.PI * 2, r = { x: h.x + Math.cos(a) * raio, y: h.y + Math.sin(a) * raio, a };
+    h.ervas.push(r);
+    for (const e of m.inimigos) if (dist(r, e) < n.contato + e.r && ferirAosPoucos(m, e, dano, 'ervas', n.ritmo, h.bonus.vento ? B.familia.empurrao * 0.6 : n.empurrao)) h.golpeEm = m.tempo;
+  }
 }
 
 /** @param {Mundo} m @param {number} dt */
@@ -310,18 +370,20 @@ function anotar(m, dt) {
   }
 }
 
-/** O outro herói espera até o primeiro poder cair. @param {Mundo} m */
+/** Os outros heróis esperam até o primeiro poder cair. @param {Mundo} m */
 function passoTroca(m) {
-  const o = m.outro, h = m.heroi;
-  if (!o) return;
-  const d = dist(o, h);
-  if (!o.armado) o.armado = d > B.troca.solta;
-  else if (d < B.troca.pegar) {
-    const antes = h.tipo;
-    h.tipo = o.heroi; o.heroi = antes; o.armado = false; h.golpeT = 0;
-    evento(m, 'troca', { x: h.x, y: h.y, heroi: h.tipo });
+  const h = m.heroi;
+  if (!m.outros.length) return;
+  for (const o of m.outros) {
+    const d = dist(o, h);
+    if (!o.armado) o.armado = d > B.troca.solta;
+    else if (d < B.troca.pegar) {
+      const antes = h.tipo;
+      h.tipo = o.heroi; o.heroi = antes; o.armado = false; h.golpeT = 0;
+      evento(m, 'troca', { x: h.x, y: h.y, heroi: h.tipo });
+    }
   }
-  if (m.brinde || m.poderes.length) { evento(m, 'outroSai', { x: o.x, y: o.y }); m.outro = null; }
+  if (m.brinde || m.poderes.length) { for (const o of m.outros) evento(m, 'outroSai', { x: o.x, y: o.y }); m.outros = []; }
 }
 
 /** Vencer um chefe do caminho: a sala limpa, corações voltam e as portas abrem. @param {Mundo} m @param {number} dt */
@@ -332,7 +394,7 @@ function passoVitoria(m, dt) {
   if (m.respiro === undefined) {
     m.respiro = B.chefe.respiro;
     for (const e of m.inimigos) if (!e.morto) { e.morto = true; evento(m, 'cai', { x: e.x, y: e.y, ang: 0, quem: e.tipo }); }
-    m.avisos = []; m.tiros = []; m.cobras = []; m.fogos = m.fogos.filter((/** @type {any} */ f) => !f.mal);
+    m.avisos = []; m.tiros = []; m.cobras = []; m.pocas = []; m.fogos = m.fogos.filter((/** @type {any} */ f) => !f.mal);
     const antes = h.vida;
     h.vida = Math.max(h.vida, Math.min(B.heroi.vida, h.vida + B.chefe.cura));
     evento(m, 'venceuAndar', { x: h.x, y: h.y, cura: h.vida - antes });
@@ -373,9 +435,16 @@ export function passo(m, entrada) {
   m.tempo += dt;
   const q = Math.hypot(entrada.x, entrada.y);
   h.andando = q > 0.2;
+  // poça de sono: o pé pesa enquanto está nela
+  for (const p of m.pocas) p.t -= dt;
+  if (m.pocas.length) m.pocas = m.pocas.filter((/** @type {any} */ p) => p.t > 0);
+  const sono = m.pocas.some((/** @type {any} */ p) => dist(p, h) < p.r);
+  if (sono && !h.lento) evento(m, 'sono', { x: h.x, y: h.y });
+  h.lento = sono ? 1 : 0;
+  const vel = B.heroi.vel * (sono ? B.cuca.freio : 1);
   if (h.andando) {
     h.rumo = Math.atan2(entrada.y, entrada.x);
-    h.vx = Math.cos(h.rumo) * B.heroi.vel; h.vy = Math.sin(h.rumo) * B.heroi.vel;
+    h.vx = Math.cos(h.rumo) * vel; h.vy = Math.sin(h.rumo) * vel;
     h.x += h.vx * dt; h.y += h.vy * dt;
     if (m.tempo - h.golpeEm > 0.25 && Math.abs(h.vx) > 30) h.olha = h.vx > 0 ? 1 : -1;
   } else h.vx = h.vy = 0;

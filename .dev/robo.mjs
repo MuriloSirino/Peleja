@@ -11,8 +11,8 @@ import { chefeDoAndar, novoCampeao } from '../js/regras/linhagem.js';
 export const NIVEIS = {
   parado: { parado: true },
   iniciante: { reacao: 0.5, atencao: 0.45, ritmo: 0.36, tremor: 0.9, caca: 0.4, rival: 0.3 },
-  mediano: { reacao: 0.42, atencao: 0.65, ritmo: 0.26, tremor: 0.6, caca: 0.7, rival: 0.6 },
-  bom: { reacao: 0.32, atencao: 0.88, ritmo: 0.16, tremor: 0.3, caca: 1, rival: 0.9 },
+  mediano: { reacao: 0.42, atencao: 0.65, ritmo: 0.26, tremor: 0.6, caca: 0.7, rival: 0.6, danca: 0.45 },
+  bom: { reacao: 0.32, atencao: 0.88, ritmo: 0.16, tremor: 0.3, caca: 1, rival: 0.9, danca: 0.8 },
 };
 
 export function criarRobo(nome, semente) {
@@ -37,7 +37,7 @@ export function criarRobo(nome, semente) {
     // para onde quer ir
     let alvo = null, quer = 48;
     let melhor = 1e9;
-    const longe = h.tipo === 'damiao' ? 96 : 48;
+    const longe = { damiao: 96, tiao: 58, quiteria: 24 }[h.tipo] || 48;
     for (const e of m.inimigos) {
       if (e.morto) continue;
       let d = Math.hypot(e.x - h.x, e.y - h.y);
@@ -66,7 +66,8 @@ export function criarRobo(nome, semente) {
         for (const p of m.tiros) if (p.mal && ve(p.id, p.idade + n.reacao * 0.6) && distSegmento(x, y, p.x, p.y, p.x + p.vx * 0.5, p.y + p.vy * 0.5) < p.r + 20) v -= 70;
         for (const e of m.inimigos) if (e.est === 'dispara' && distSegmento(x, y, e.x, e.y, e.alvo.x, e.alvo.y) < 32) v -= 120;
         const perto = m.inimigos.filter((e) => e.est === 'anda' && e.tipo === 'corpo' && Math.hypot(e.x - x, e.y - y) < 60).length;
-        if (perto > 2) v -= (perto - 2) * 14;
+        if (perto > 2) v -= (perto - 2) * (h.tipo === 'quiteria' ? 5 : 14);
+        for (const r of m.pocas) if (Math.hypot(r.x - x, r.y - y) < r.r) v -= 16;
         if (x < 45 || y < 45 || x > B.arena.l - 45 || y > B.arena.a - 45) v -= 14;
       }
       if (alvo) {
@@ -75,6 +76,11 @@ export function criarRobo(nome, semente) {
       }
       if (par) v -= 20;
       if (v > nota) { nota = v; const b = a + (s.n() - 0.5) * 2 * n.tremor; sai = par ? { x: 0, y: 0 } : { x: Math.cos(b), y: Math.sin(b) }; }
+    }
+    // Tião: sem perigo por perto, segura o rumo e só vira na batida
+    if (h.tipo === 'tiao' && s.n() < (n.danca || 0) && !m.avisos.some((r) => ve(r.id, r.total - r.t) && distAviso(r, h.x, h.y) < 30)) {
+      const falta = Math.min(h.batida, B.tiao.batida - h.batida);
+      if (falta > B.tiao.janela * 0.8) { t = Math.max(0.02, h.batida - B.tiao.janela * 0.4); return dir; }
     }
     dir = sai;
     return dir;

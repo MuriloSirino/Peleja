@@ -13,7 +13,7 @@ export const B = {
   campo: { x: 162, y: 150 },
 
   avisoMinimo: 0.6,
-  andares: 2, salasPorAndar: 5,
+  andares: 3, salasPorAndar: 5,
 
   heroi: {
     raio: 11, vel: 150, vida: 5, protecao: 1.1,
@@ -22,11 +22,18 @@ export const B = {
 
   // Damião laça de longe: quanto mais gente na roda do laço, mais forte ele aperta.
   damiao: { alcance: 128, raio: 46, intervalo: 0.74, dano: 9.5, porCabeca: 2.2, cabecas: 5, puxa: 250 },
-  // o outro herói espera perto do começo; encostar nele troca
-  troca: { x: 74, y: 66, pegar: 24, solta: 48 },
+  // Tião toca uma onda a cada batida. Virar ou sair do lugar na batida, e só nela, aumenta a onda.
+  tiao: { batida: 0.8, janela: 0.16, passo: 0.6, raio: [76, 86, 97, 109, 122], dano: [11, 12.5, 14, 16, 18.5], empurrao: 135, forte: 1.35, terceira: 1.25 },
+  // Quitéria: as ervas giram mais depressa e batem mais forte quanto mais gente houver em volta.
+  quiteria: {
+    ramos: 3, raio: 44, contato: 16, giro: 4, porVizinho: 0.7, vizinhos: 6, perto: 88, dano: 9.3, danoPorVizinho: 0.8, ritmo: 0.32,
+    empurrao: 90, solta: 108, dura: 0.6,
+  },
+  // os outros heróis esperam perto do começo; encostar em um deles troca
+  troca: { lugares: [[82, 48], [-82, 48], [0, 106]], pegar: 24, solta: 46 },
 
   // Quantos inimigos podem atacar ao mesmo tempo, por sala. Os outros cercam.
-  atacantes: [2, 5, 6, 7, 4, 8, 8, 9, 10, 5],
+  atacantes: [2, 5, 6, 7, 4, 8, 8, 9, 10, 5, 9, 9, 10, 11, 6],
 
   corpo: {
     raio: 10, vida: 10, vel: 74, cerco: 104, bote: 78, aviso: 0.6, raioGolpe: 25,
@@ -60,19 +67,31 @@ export const B = {
   },
   mapinguari: {
     raio: 23, vida: 120, vel: 47, vira: 1.5, chega: 88, aviso: 0.95, raioGolpe: 122, abre: 2.3,
-    boca: 2.3, bocaDano: 2, frente: 0.1, leque: 1.25, espera: 0.8, pontos: 80,
+    boca: 2.3, bocaDano: 2, frente: 0.1, leque: 1.25, espera: 0.8, pontos: 80, impaciencia: 0.12,
   },
   saci: {
     raio: 11, vida: 26, vel: 112, ronda: 118, mira: 0.2, aviso: 0.68, disparo: 400, comp: 215, larg: 32,
     ri: 1.15, espera: 1.2, foge: 121, provoca: 135, tempoFuga: 8, pegar: 26, arranca: 0.5, arranque: 290, tontura: 1.6, pontos: 40,
   },
 
+  // ---- Noite
+  // dois saltos seguidos; com o herói ferido, mais depressa
+  lobisomem: {
+    raio: 14, vida: 115, vel: 100, ronda: 128, chega: 175, saltos: [0.8, 0.7], comSangue: [0.66, 0.6], sangue: 2, antecipa: [0.36, 0.3],
+    raioGolpe: 38, longe: 190, cansa: 1.6, danoCansado: 1.5, espera: 1.3, pontos: 50,
+  },
+  cuca: { raio: 15, vida: 95, vel: 62, perto: 125, longe: 175, aviso: 0.9, quantas: 3, raioPoca: 46, afasta: 82, dura: 6.5, freio: 0.52, espera: 2.6, maximo: 6, pontos: 50 },
+  cabra: { raio: 14, vida: 85, vel: 84, ronda: 118, chega: 150, aviso: 0.7, comp: 175, larg: 34, disparo: 390, ofega: 1.2, espera: 1.1, filhos: 3, salta: 250, pontos: 40 },
+  cabrito: { raio: 8, vida: 16, vel: 118, bote: 70, aviso: 0.6, raioGolpe: 21, antecipa: 0.3, descanso: 0.5, espera: [0.3, 0.9], pontos: 10 },
+  // só aparece perto do herói, na luz dos passos dele ou do fogo dele. O fogo ainda a segura.
+  penada: { raio: 12, vida: 52, vel: 82, ve: 76, luz: 26, passosDeLuz: 42, apaga: 0.5, chega: 58, aviso: 0.8, raioGolpe: 64, grita: 1.1, espera: 1.2, ronda: 128, pontos: 50 },
+
   // fogo: explode ao cair. dois: vira dois pequenos. santo: guarda os vizinhos.
   // Cada tipo estreia sozinho antes de se misturar.
-  encantos: /** @type {Record<number, string[]>} */ ({ 4: ['fogo'], 6: ['dois'], 7: ['santo'], 8: ['dois', 'santo', 'fogo'], 9: ['santo', 'fogo', 'dois'] }),
+  encantos: /** @type {Record<number, string[]>} */ ({ 4: ['fogo'], 6: ['dois'], 7: ['santo'], 8: ['dois', 'santo', 'fogo'], 9: ['santo', 'fogo', 'dois'], 11: ['fogo', 'dois'], 12: ['santo', 'fogo'], 13: ['dois', 'santo', 'fogo'], 14: ['santo', 'dois', 'fogo'] }),
   santo: { raio: 78, passa: 0.15, vida: 14 },
   dois: { vida: 0.7, raio: 8, salta: 150 },
-  encantado: { aviso: 0.85, raio: 56, dano: 30, vidaExtra: 10, pontos: 25 },
+  encantado: { aviso: 1, raio: 52, dano: 30, vidaExtra: 10, pontos: 25 },
 
   // Ondas de cada sala. "novo" é o inimigo que estreia na sala, primeiro sozinho.
   // "outro" é um que já apareceu. n = quantidade; e = quantos deles são encantados.
@@ -92,8 +111,8 @@ export const B = {
     ],
     [
       { t: 0, q: 'novo', n: 1 }, { t: 4, q: 'corpo', n: 9, e: 1 }, { t: 8, q: 'novo', n: 1 },
-      { t: 12, q: 'corpo', n: 10, e: 2 }, { t: 14, q: 'outro', n: 2 },
-      { t: 18, q: 'corpo', n: 10, e: 3 }, { t: 20, q: 'novo', n: 1 },
+      { t: 12, q: 'corpo', n: 10, e: 1 }, { t: 14, q: 'outro', n: 2 },
+      { t: 18, q: 'corpo', n: 9, e: 2 }, { t: 20, q: 'novo', n: 1 },
     ],
     null, // chefe do Sertão
     [
@@ -113,6 +132,23 @@ export const B = {
       { t: 10, q: 'corpo', n: 15, e: 5 }, { t: 12, q: 'novo', n: 2 }, { t: 16, q: 'corpo', n: 15, e: 6 }, { t: 18, q: 'outro', n: 3 },
     ],
     null, // chefe da Mata
+    [
+      { t: 0, q: 'novo', n: 1 }, { t: 4, q: 'corpo', n: 12, e: 2 }, { t: 9, q: 'novo', n: 2 },
+      { t: 11, q: 'corpo', n: 13, e: 3 }, { t: 15, q: 'novo', n: 3 }, { t: 18, q: 'corpo', n: 13, e: 3 },
+    ],
+    [
+      { t: 0, q: 'novo', n: 1 }, { t: 4, q: 'corpo', n: 13, e: 2 }, { t: 8, q: 'outro', n: 2 },
+      { t: 11, q: 'corpo', n: 14, e: 3 }, { t: 14, q: 'novo', n: 3 }, { t: 18, q: 'corpo', n: 13, e: 3 }, { t: 19, q: 'outro', n: 2 },
+    ],
+    [
+      { t: 0, q: 'novo', n: 1 }, { t: 3.5, q: 'corpo', n: 13, e: 3 }, { t: 7, q: 'outro', n: 3 },
+      { t: 11, q: 'corpo', n: 14, e: 4 }, { t: 13, q: 'novo', n: 3 }, { t: 17, q: 'corpo', n: 13, e: 4 }, { t: 18, q: 'outro', n: 3 },
+    ],
+    [
+      { t: 0, q: 'novo', n: 1 }, { t: 3.5, q: 'corpo', n: 14, e: 4 }, { t: 7, q: 'outro', n: 3 },
+      { t: 10, q: 'corpo', n: 15, e: 5 }, { t: 12, q: 'novo', n: 3 }, { t: 16, q: 'corpo', n: 14, e: 5 }, { t: 18, q: 'outro', n: 4 },
+    ],
+    null, // chefe da Noite
   ],
   nascer: 0.65,
   primeiroPoder: 5, // derrubados até cair o primeiro poder da partida
@@ -124,6 +160,7 @@ export const B = {
 
   portas: { afasta: 128, vao: 112, raio: 26, espera: 0.7 },
   nivelMaximo: 3,
+  muitosPoderes: 6, // daqui em diante, as portas repetem mais os poderes que a pessoa já tem
 
   poderes: {
     brasa: { cada: 20, raio: 14, dura: [1.7, 2.4, 3.2], dano: [5, 7, 9], ritmo: 0.3 },
@@ -140,7 +177,13 @@ export const B = {
     laco: { pega: 17, minimo: 20, area: 2600, espera: 0.6, tonto: [1.8, 2.2, 2.6], dano: [20, 26, 34] },
     espinho: { corre: 0.6, raio: [92, 108, 124], dano: [22, 28, 36] },
     vela: { para: 0.3, quantas: [1, 2, 3], dura: [6, 7, 8], raio: 72, dano: [6, 7, 9], ritmo: 0.4, freio: 0.5 },
+    polvora: { dura: [6, 7, 8], raio: [48, 55, 62], dano: [15, 19, 24], pavio: 0.14, pega: 22, firma: 0.4, alcanca: 1.35, maximo: 26 },
+    pipa: { linha: [88, 104, 120], estica: 0.8, larg: 12, dano: [8, 10, 13], corpo: 18, danoCorpo: 1.6, ritmo: 0.36, solta: 0.975 },
+    punhais: { vao: 118, perto: 74, espera: 0.3, pares: [1, 2, 3], dano: [19, 24, 30], descanso: 0.9 },
+    fita: { toque: 17, quantas: [4, 6, 9], dano: [12, 16, 21], alcance: 240 },
     curral: { dura: 2.6, dano: 9, ritmo: 0.3 },
+    saojoao: { vel: 330, dano: 16, raio: 38 },
+    rabiola: { dano: 1.35 },
     procissao: { almas: 5, vao: 8, alcance: 125, vel: 330, dano: 13, descanso: 1.2 },
   },
   familia: { quantos: 3, brasa: 1.6, empurrao: 320, giroFerro: 3, clarao: 130, tonto: 1.6 },
@@ -148,15 +191,17 @@ export const B = {
   chefe: {
     raio: 20, vel: 122, fogeAte: 115,
     // um valor por andar; a vida nunca passa do máximo, seja qual for a combinação
-    vida: [480, 720], vidaPorNivel: 25, vidaMaxima: [1000, 1400],
+    vida: [400, 760, 1600], vidaPorNivel: 25, vidaMaxima: [1000, 1500, 2500],
     cura: 3, respiro: 1.2, // corações que voltam ao vencer um chefe do caminho
     // o dano que ele sofre fora e dentro da brecha
     defesa: 0.45, brechaDano: 1.25, danoMaximoPorGolpe: 34,
     distMin: 70, distMax: 165,
     entra: 1.8, passeio: [0.35, 0.12], // calmo, bravo
-    sequencia: [3, 4], brecha: 2.1, bravo: 0.5,
+    sequencia: [[2, 3], [3, 4], [3, 5]], brecha: 2.1, // golpes seguidos por andar: calmo, bravo
+    bravo: 0.5,
     chama: [0.7, 0.35], chamados: 4,
     aviso: 0.7, antecipa: 0.35,
+    folga: [1.22, 1.08, 1], // quanto os avisos dele demoram a mais em cada andar
     talho: { raio: 110, abertura: 2.4, segundo: 0.6 },
     corrida: { vel: 600, larg: 40, fogo: 2.6 },
     foguete: { vel: 250, raio: 8 },
@@ -174,6 +219,12 @@ export const B = {
     vela: { raio: 36, aviso: 0.9, dura: 3.2, longe: 62 },
     curral: { raio: 104, postes: 17, aviso: 1.0, dura: 2.6 },
     alma: { vel: 128, raio: 9, dura: 3.4, vira: 1.5, quantas: 4 },
+    onda: { aneis: [68, 124, 180], batida: 0.72 },
+    ervas: { longe: 66, raio: 42, avisos: [0.75, 0.62] },
+    polvora: { passos: 5, vao: 48, raio: 36, primeiro: 0.7, cada: 0.17 },
+    pipa: { raio: 185, abre: 1.0, lado: 0.52, avisos: [0.8, 0.66] },
+    punhais: { afasta: 40, larg: 34, aviso: 0.85 },
+    fita: { longe: 104, larg: 22, aviso: 1.0 },
     fraqueza: { parado: 1.0, lado: 2, ladoDist: 125, perto: 0.9, borda: 62 },
   },
 

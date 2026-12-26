@@ -1,4 +1,4 @@
-// Uso: node .dev/robos.mjs [partidas por grupo] [--fundo]
+// Uso: node .dev/robos.mjs [partidas por grupo] [--fundo] [--golpes [--bom]] [--heroi=zefa,tiao]
 // Divide as partidas entre os núcleos do computador (deixa um livre).
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
@@ -31,21 +31,21 @@ if (!isMainThread) {
   };
   const relato = (rot, rs) => {
     const n = (s) => rs.filter((r) => r.sala >= s).length, v = rs.filter((r) => r.venceu).length;
-    const t = Array.from({ length: 10 }, (_, i) => media(rs.map((r) => r.tempos[i]).filter(Boolean)).toFixed(0)).join('/');
+    const t = Array.from({ length: 15 }, (_, i) => media(rs.map((r) => r.tempos[i]).filter(Boolean)).toFixed(0)).join('/');
     const trav = rs.filter((r) => r.travou).length;
-    console.log(rot.padEnd(22), 'chefe 1', pc(n(5), rs.length), '| Mata', pc(n(6), rs.length), '| chefe 2', pc(n(10), rs.length), '| vence', pc(v, rs.length), `(da Mata ${pc(v, n(6)).trim()})`, '| s/sala', t, '| rival pego', pc(rs.reduce((a, r) => a + r.pegou, 0), rs.reduce((a, r) => a + r.pegou + r.fugiu, 0)), trav ? '| TRAVOU ' + trav : '');
+    console.log(rot.padEnd(22), 'chefe 1', pc(n(5), rs.length), '| Mata', pc(n(6), rs.length), '| chefe 2', pc(n(10), rs.length), '| Noite', pc(n(11), rs.length), '| chefe 3', pc(n(15), rs.length), '| vence', pc(v, rs.length), '| s/sala', t, '| rival pego', pc(rs.reduce((a, r) => a + r.pegou, 0), rs.reduce((a, r) => a + r.pegou + r.fugiu, 0)), trav ? '| TRAVOU ' + trav : '');
   };
   const grupo = (nome, base, passo, linhagem, op) => Array.from({ length: N }, (_, i) => ({ nome, semente: base + i * passo, linhagem: linhagem ? [linhagem[i % linhagem.length], linhagem[(i * 7 + 3) % linhagem.length]] : null, op }));
 
-  const nomes = Object.keys(NIVEIS), herois = ['zefa', 'damiao'];
+  const nomes = Object.keys(NIVEIS), quais = (process.argv.find((a) => a.startsWith('--heroi=')) || '').slice(8), herois = quais ? quais.split(',') : ['zefa', 'damiao', 'tiao', 'quiteria'];
   const todos = await rodar(herois.flatMap((heroi) => nomes.flatMap((n) => grupo(n, 1000, 7919, null, { heroi }))));
   let campeoes = [];
   herois.forEach((heroi, j) => nomes.forEach((nome, k) => {
     const rs = todos.slice((j * nomes.length + k) * N, (j * nomes.length + k + 1) * N);
     relato(heroi + ' ' + nome, rs);
     if (nome === 'bom') campeoes.push(...rs.filter((r) => r.campeao).map((r) => r.campeao));
-    if (nome !== 'mediano') return;
-    for (let s = 1; s <= 10; s++) {
+    if (nome !== (process.argv.includes('--bom') ? 'bom' : 'mediano') || !process.argv.includes('--golpes')) return;
+    for (let s = 1; s <= 15; s++) {
       const q = {}, n = rs.filter((r) => r.sala >= s).length;
       if (n < 8) break;
       for (const r of rs) for (const g of r.golpes) if (g.sala === s) q[g.fonte] = (q[g.fonte] || 0) + 1;

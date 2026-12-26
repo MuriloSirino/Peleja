@@ -1,6 +1,7 @@
 @font-face { font-family: "Alfa Slab One"; src: url("fonte/alfa-slab-one.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "Zilla Slab"; src: url("fonte/zilla-slab.woff2") format("woff2"); font-weight: 600; font-display: block; }
-:root { --papel: #efe0bd; --tinta: #1b1512; --heroi: #17608a; --perigo: #d5361f; }
+:root { --papel: #efe0bd; --tinta: #1b1512; --heroi: #17608a; --perigo: #d5361f; --aviso: color-mix(in srgb, var(--perigo) 78%, #000); }
+:root.noite { --aviso: var(--perigo); }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { position: fixed; inset: 0; overflow: hidden; background: var(--tinta); overscroll-behavior: none; }
 body, #mesa { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -33,7 +34,7 @@ h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
 #cartao b { font-size: 17px; margin-right: 6px; }
 #cartao small { font-size: 13px; }
 #cartao p { font-size: 15px; line-height: 1.2; text-wrap: balance; }
-#cartao p.fusao { color: color-mix(in srgb, var(--perigo) 78%, #000); }
+#cartao p.fusao { color: var(--aviso); }
 
 #abertura { position: absolute; inset: 0; pointer-events: none; display: none; }
 #abertura.on { display: block; }
@@ -45,7 +46,7 @@ h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
 #abertura .dedo { animation: dedo 1.5s steps(7) infinite; }
 @keyframes dedo { 0%, 12% { transform: none; } 70%, 100% { transform: translateX(78px); } }
 
-#retomar { position: absolute; inset: 0; display: none; place-items: center; background: rgba(27, 21, 18, .55); }
+#retomar { position: absolute; inset: 0; display: none; place-items: center; background: rgba(27, 21, 18, .6); }
 #retomar.on { display: grid; }
 #retomar b { padding: 18px 26px; font-size: 20px; max-width: 80%; text-align: center; }
 
@@ -55,12 +56,12 @@ h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
 #fim::before { content: ""; position: absolute; inset: 0; border: 9px solid; border-image: repeating-linear-gradient(45deg, var(--tinta) 0 8px, var(--papel) 8px 13px) 9; pointer-events: none; }
 #fim h2 { font-size: clamp(24px, min(8vw, 5.6vh), 40px); line-height: 1.04; text-wrap: balance; max-width: 88%; }
 #fim .falta { font-size: clamp(15px, 2.2vh, 19px); max-width: 32ch; text-wrap: balance; }
-#fim .trilho { display: flex; gap: 7px; align-items: center; }
-#fim .trilho i { width: 15px; height: 15px; border-radius: 50%; border: 3px solid var(--tinta); }
+#fim .trilho { display: flex; gap: 4px; align-items: center; }
+#fim .trilho i { width: 13px; height: 13px; flex: none; border-radius: 50%; border: 2.6px solid var(--tinta); }
 #fim .trilho i.foi { background: var(--tinta); }
-#fim .trilho i.aqui { background: var(--perigo); width: 21px; height: 21px; }
-#fim .trilho i.chefe { border-radius: 0; transform: rotate(45deg); margin: 0 3px; }
-#fim .trilho i:nth-child(6) { margin-left: 9px; }
+#fim .trilho i.aqui { background: var(--perigo); width: 19px; height: 19px; }
+#fim .trilho i.chefe { border-radius: 0; transform: rotate(45deg); margin: 0 2px; }
+#fim .trilho i:nth-child(6), #fim .trilho i:nth-child(11) { margin-left: 7px; }
 #fim .nova { max-width: 32ch; font-size: clamp(15px, 2.1vh, 18px); padding: 6px 12px; color: var(--papel); background: var(--heroi); text-wrap: balance; }
 #fim blockquote { font: 400 clamp(15px, min(4.6vw, 2.7vh), 20px)/1.32 "Alfa Slab One", serif; padding: 8px 16px; border-left: 6px solid var(--perigo); border-right: 6px solid var(--perigo); text-align: center; }
 #fim blockquote cite { display: block; font: 600 14px/1.2 "Zilla Slab", serif; margin-top: 5px; }
@@ -90,7 +91,8 @@ h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
   #fim .retrato { position: absolute; left: 4%; bottom: 8%; height: 46vh; } #fim h2 { font-size: 24px; } #fim blockquote { font-size: 15px; padding: 2px 12px; } #fim .toque { padding: 7px 18px 9px; font-size: 15px; }
   #fim.folheto { flex-direction: row; gap: 26px; }
   #fim.folheto .capa { height: 84vh; }
-  #fim.folheto .texto { display: flex; flex-direction: column; align-items: center; gap: 9px; max-width: 330px; }
+  #fim.folheto .texto { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 370px; }
+  #fim.folheto h2 { font-size: 20px; } #fim.folheto blockquote { font-size: 14px; line-height: 1.25; } #fim .icones { gap: 4px; } #fim .icones canvas { width: 27px; height: 27px; } #fim.folheto .pontos { font-size: 13px; line-height: 1.2; }
   #abertura h1 { top: 26px; font-size: 66px; }
   #letreiro.peleja { top: auto; bottom: 14px; max-width: 440px; padding: 10px 24px 12px; }
   #letreiro.peleja b { font-size: 21px; }

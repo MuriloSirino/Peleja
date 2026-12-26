@@ -4,7 +4,7 @@ import { lerDados, dadosVazios, caber, LIMITE, VERSAO, MAX_FOLHETOS } from '../.
 import { novaPartida } from '../../js/regras/partida.js';
 import { LENDAS } from '../../js/regras/linhagem.js';
 import { criarPonte } from '../../js/ponte.js';
-import { ABERTURAS, ABERTURAS_DAMIAO, FECHOS, FECHOS_DAMIAO, quadra, versoDoRival } from '../../js/regras/versos.js';
+import { ABERTURAS, ABERTURAS_DE, FECHOS, FECHOS_DE, quadra, versoDoRival } from '../../js/regras/versos.js';
 import { PODERES, FUSOES } from '../../js/regras/poderes.js';
 
 const camp = { ...LENDAS[0], lenda: false, nome: 'Zefa do Triz', marcos: [LENDAS[0].poderes, LENDAS[0].poderes] };
@@ -26,8 +26,13 @@ test('migra a versão antiga e respeita a mais nova', () => {
 test('save da Etapa 1 continua valendo: linhagem, folhetos e partida', () => {
   const { marcos, ...antigo } = camp, { marcos: _m, heroi: _h, ...sala3 } = { ...novaPartida(8), sala: 3, vida: 2, poderes: [{ id: 'sino', nivel: 2 }] };
   const { dados: d } = lerDados({ versao: 1, partida: sala3, linhagem: [antigo], folhetos: [antigo, antigo], proezas: {}, vistos: ['corpo'], partidas: 9, vitorias: 2, melhorSala: 5, melhorPontos: 4321 });
-  assert.equal(d.versao, 2); assert.equal(d.linhagem[0].nome, 'Zefa do Triz'); assert.deepEqual(d.linhagem[0].marcos, [antigo.poderes]); assert.equal(d.folhetos.length, 2);
+  assert.equal(d.versao, VERSAO); assert.equal(d.linhagem[0].nome, 'Zefa do Triz'); assert.deepEqual(d.linhagem[0].marcos, [antigo.poderes]); assert.equal(d.folhetos.length, 2);
   assert.equal(d.partida.sala, 3); assert.equal(d.partida.heroi, 'zefa'); assert.deepEqual(d.partida.marcos, []); assert.equal(d.melhorPontos, 4321); assert.equal(d.vitorias, 2); void marcos;
+});
+test('save da Etapa 2 continua valendo, com Damião e a partida na Mata', () => {
+  const c = { ...camp, heroi: 'damiao', nome: 'Damião do Curral' }, p = { ...novaPartida(8, false, 'damiao'), sala: 10, vida: 3, poderes: [{ id: 'laco', nivel: 2 }], marcos: [[{ id: 'laco', nivel: 1 }]] };
+  const { dados: d, futuro } = lerDados({ ...dadosVazios(), versao: 2, heroi: 'damiao', partida: p, linhagem: [camp, c], folhetos: [camp, c], melhorSala: 10, vitorias: 2 });
+  assert.ok(!futuro); assert.deepEqual(d.partida, p); assert.deepEqual(d.linhagem, [camp, c]); assert.equal(d.folhetos.length, 2); assert.equal(d.heroi, 'damiao'); assert.equal(d.melhorSala, 10);
 });
 test('a coleção nunca passa do limite', () => {
   const grande = { ...camp, nome: 'ã'.repeat(40), poderes: Object.keys(PODERES).map((id) => ({ id, nivel: 3 })) };
@@ -57,10 +62,14 @@ test('ponte: start, score e complete na ordem, uma vez por partida', () => {
 test('versos: há fecho para cada poder e fusão, e as rimas batem', () => {
   for (const r of ['ao', 'ar']) {
     const fim = r === 'ao' ? /ão[.:]$/ : /ar[.:]$/;
-    for (const a of [...ABERTURAS[r], ...ABERTURAS_DAMIAO[r], ...Object.values(FECHOS_DAMIAO[r])]) assert.match(a[1], fim);
+    for (const a of [...ABERTURAS[r], ...Object.values(ABERTURAS_DE).flatMap((h) => h[r]), ...Object.values(FECHOS_DE).flatMap((h) => Object.values(h[r]))]) assert.match(a[1], fim);
     for (const id of [...Object.keys(PODERES), ...Object.keys(FUSOES)]) assert.match(FECHOS[r][id][1], fim);
   }
   for (let s = 0; s < 50; s++) assert.equal(quadra({ ...camp, semente: s }).length, 4);
-  for (let s = 0; s < 50; s++) for (const p of Object.keys(PODERES)) assert.doesNotMatch(quadra({ ...camp, heroi: 'damiao', semente: s, poderes: [{ id: p, nivel: 1 }] }).join(' '), /Zefa|\bela\b|dela|facão/i);
+  for (let s = 0; s < 50; s++) for (const p of Object.keys(PODERES)) {
+    const q = (heroi) => quadra({ ...camp, heroi, semente: s, poderes: [{ id: p, nivel: 1 }] }).join(' ');
+    for (const h of ['damiao', 'tiao']) assert.doesNotMatch(q(h), /Zefa|Quitéria|\bela\b|dela|facão/i);
+    assert.doesNotMatch(q('quiteria'), /Zefa|Damião|Tião|\bele\b|dele|facão|ferrão/i);
+  }
   assert.match(versoDoRival({ ...camp, habitos: { dist: 95, lado: 0.9, parado: 0 } })[0], /direita/);
 });

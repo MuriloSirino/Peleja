@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#1b1512"><script type=module>
+import {gravar,carimbar,tela,pincel,usarCor,COR} from '../../js/desenho/tinta.js'; import * as b from '../../js/desenho/bonecos.js'; import * as n from '../../js/desenho/noite.js'; import {tiao,palha} from '../../js/desenho/tiao.js'; import {quiteria,lenco,galho} from '../../js/desenho/quiteria.js';
+const dia=location.hash==='#dia'; usarCor(dia?1:3);
+const c=tela(1400,1720);document.body.append(c);const k=pincel(c);k.fillStyle=COR.papel;k.fillRect(0,0,1400,1720);
+let x=100,y=215;const por=(f,l=110,a=125,e=1.9)=>{const s=gravar({x:-l/2,y:-a+12,l,a,res:3,faz:f,semente:x+y});if(x+l*e/2>1395){x=100;y+=232}carimbar(k,s,x,y,e);x+=l*e*.86};
+const H=COR.heroi,T=COR.tinta;
+for(const f of [tiao,quiteria]){for(const o of [{},{passo:0},{passo:1},{golpe:0},{golpe:1},{golpe:2},{dor:true},{semChapeu:true}])por(c=>f(c,{cor:H,...o}),96,118);
+for(const o of [{},{golpe:1},{cansada:true},{passo:2,saco:true}])por(c=>f(c,{cor:T,sombra:true,...o}),104,128);}
+if(!dia){
+for(const o of [{pose:'anda',q:0},{pose:'anda',q:1},{pose:'arma'},{pose:'salta'},{pose:'cansa'}])por(c=>n.lobisomem(c,o),108,105);
+for(const o of [{pose:'anda',q:0},{pose:'joga',q:1}])por(c=>n.cuca(c,o),90,115);
+for(const o of [{pose:'anda',q:0},{pose:'arma'},{pose:'corre',q:1},{pose:'cansa'}])por(c=>n.cabra(c,o),90,80);
+for(const o of [{pose:'anda',q:0},{pose:'pula'},{pose:'cai'}])por(c=>n.cabrito(c,o),52,55);
+for(const o of [{pose:'anda',q:0},{pose:'chama',q:1},{pose:'grita',q:0}])por(c=>n.penada(c,o),76,95);
+por(c=>{c.translate(0,-40);n.poca(c,42,0)},96,96);por(c=>n.seca(c,0),80,115);por(c=>n.seca(c,1),80,115);por(c=>n.cruz(c),50,70);}
+por(c=>n.monte(c,H),40,40);por(c=>{c.translate(12,-20);n.pipa(c,H)},76,46);por(c=>{c.translate(0,-10);n.lacinho(c,H)},40,40);por(c=>{c.translate(0,-10);palha(c,H)},56,40);por(c=>{c.translate(0,-10);lenco(c,H)},60,40);por(c=>galho(c,H),34,46);
+for(const i of ['polvora','pipa','punhais','fita','saojoao','rabiola','coracao','sino','boitata'])por(c=>{c.translate(0,-22);b.ICONES[i](c)},52,52);
+document.title='ok';
+</script>
