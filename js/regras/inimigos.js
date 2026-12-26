@@ -92,7 +92,7 @@ const PASSOS = {
         e.alvo = { x: e.x + Math.cos(a) * q, y: e.y + Math.sin(a) * q };
         prender(e.alvo, e.r);
         e.olha = Math.cos(a) >= 0 ? 1 : -1;
-        e.est = 'avisa'; e.t = n.aviso[m.grau - 1];
+        e.est = 'avisa'; e.t = Math.max(B.avisoMinimo, n.aviso[m.grau - 1] - B.fama.aviso * m.fama); e.prazo = e.t;
         novoAviso(m, { forma: 'circulo', x: e.alvo.x, y: e.alvo.y, r: n.raioGolpe, t: e.t, dono: e.id, fonte: 'corpo', visual: 'garra' });
         return;
       }
@@ -580,7 +580,7 @@ export function passoInimigo(m, e, dt) {
   // vela segura, apito apressa: muda só o andar, nunca o tempo dos avisos
   if (e.lento > 0) e.lento -= dt;
   if (e.rapido > 0) e.rapido -= dt;
-  if (e.est === 'anda') dt *= (e.lento > 0 ? B.poderes.vela.freio : 1) * (e.rapido > 0 ? B.caipora.fator : 1);
+  if (e.est === 'anda') dt *= (e.lento > 0 ? B.poderes.vela.freio : 1) * (e.rapido > 0 ? B.caipora.fator : m.ligeiro);
   if (e.espera > 0 && e.est === 'anda') e.espera -= dt;
   PASSOS[e.tipo](m, e, dt);
   prender(e, e.r);

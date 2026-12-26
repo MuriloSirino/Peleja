@@ -23,8 +23,9 @@ for (const [rede, cpu, load, onde] of CASOS) {
   await pag.goto(amb.url + '/jogo/index.html', { waitUntil: 'commit' });
   await pag.waitForFunction(() => window.__reg?.ready, null, { timeout: 16000 }).catch(() => {});
   const [l, r] = await pag.evaluate(() => [Math.round(window.__reg?.load || 0), Math.round(window.__reg?.ready || 0)]);
-  const ok = r > 0 && r <= LIMITE && !erros.length; if (!ok) falhas++;
-  console.log(ok ? '✔' : '✖', `${rede}, aparelho ${cpu}x mais lento, save ${load}${onde ? ', ' + onde : ''}: load em ${l} ms, ready em ${r || 'nunca (16 s)'} ms`, erros.join()); await ctx.close();
+  const jogavel = await pag.waitForFunction(() => __peleja.estado === 'espera', null, { timeout: 12000 }).then(() => pag.evaluate(() => Math.round(performance.now()))).catch(() => 0);
+  const ok = r > 0 && r <= LIMITE && jogavel > 0 && !erros.length; if (!ok) falhas++;
+  console.log(ok ? '✔' : '✖', `${rede}, aparelho ${cpu}x mais lento, save ${load}${onde ? ', ' + onde : ''}: load em ${l} ms, ready em ${r || 'nunca (16 s)'} ms, dá para jogar em ${jogavel} ms`, erros.join()); await ctx.close();
 }
 // o save chega depois da abertura: a partida guardada volta inteira e nada é gravado por cima
 {

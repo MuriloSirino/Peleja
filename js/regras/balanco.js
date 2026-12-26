@@ -29,8 +29,6 @@ export const B = {
     ramos: 3, raio: 44, contato: 16, giro: 4, porVizinho: 0.7, vizinhos: 6, perto: 88, dano: 9.3, danoPorVizinho: 0.8, ritmo: 0.32,
     empurrao: 90, solta: 108, dura: 0.6,
   },
-  // os outros heróis esperam perto do começo; encostar em um deles troca
-  troca: { lugares: [[82, 48], [-82, 48], [0, 106]], pegar: 24, solta: 46 },
 
   // Quantos inimigos podem atacar ao mesmo tempo, por sala. Os outros cercam.
   atacantes: [2, 4, 4, 5, 4, 7, 8, 9, 10, 5, 9, 9, 10, 11, 6],
@@ -228,14 +226,23 @@ export const B = {
     fraqueza: { parado: 1.0, lado: 2, ladoDist: 125, perto: 0.9, borda: 62 },
   },
 
+  // A peleja escolhida diz onde a fama começa e até onde vai. Cada ponto de fama soma:
+  // mais gente atacando, vida e passo das assombrações, gente na onda, encantados, vida e pressa do chefe, avisos mais curtos, pontos.
+  fama: {
+    comeca: { mansa: 0, braba: 0, assombrada: 3 }, teto: { mansa: 0, braba: 9, assombrada: 14 }, porTrecho: { mansa: 0, braba: 2, assombrada: 3 },
+    alivia: 2, porUmFio: 2, // corações perdidos em uma sala, ou corações que sobraram, para a fama descer
+    atacantes: 1.3, vida: 0.25, ligeiro: 0.03, ligeiroMaximo: 1.5, horda: 0.05, hordaMaxima: 1.5, encantados: 0.7, fortes: 0.4, chefe: 0.15, pressa: 0.07, aviso: 0.025, pontos: 0.15,
+  },
+  premioDobrado: { mansa: 4, braba: 5, assombrada: 5 }, // a partir de que sala do andar a porta dá dois níveis
+
   // Proezas: o que é preciso fazer para abrir cada coisa.
   proezas: { golpe: 10, golpao: 20, triz: 8, limpas: 3, encantado: 3, soma: 1000, volta: 4, sino: 60 },
   // Promessas: quanto cada uma muda.
   promessas: { cerco: 2, visitas: 1, encantados: 3, portas: 2, pontos: 0.25 },
   // Descida sem fim: a cada andar entra mais uma Promessa e a horda cresce, até um limite.
   fundo: {
-    atacantes: 10, maisAtacantes: 1, atacantesMaximo: 18, horda: 0.1, hordaMaxima: 1.6, fortes: 1, fortesMaximo: 5, pressa: 0.06, pressaMaxima: 0.4,
-    vida: 0.1, vidaMaxima: 1.5, folego: 0, folegoMais: 0.6, // vida a mais do chefe (com limite) e das assombrações, por andar
+    atacantes: 12, maisAtacantes: 2, atacantesMaximo: 24, horda: 0.1, hordaMaxima: 1.6, fortes: 1, fortesMaximo: 5, pressa: 0.06, pressaMaxima: 0.4,
+    vida: 0.1, vidaMaxima: 1.5, folego: 0, folegoMais: 0.4, folegoMaximo: 5, cura: 1, // vida a mais do chefe (com limite) e das assombrações, por andar
     encantos: ['santo', 'dois', 'fogo'],
   },
   maximoVivos: 30, // com mais gente que isso na sala, a próxima onda espera

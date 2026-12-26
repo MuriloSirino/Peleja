@@ -13,13 +13,15 @@ const amb = await abrirNavegador();
 const P = (l) => l.map(([id, nivel]) => ({ id, nivel }));
 const save = (sala, poderes, vida = 5, semente = 77, mais = {}) => ({ ...dadosVazios(), partidas: 3, partida: { ...novaPartida(semente), sala, vida, poderes: P(poderes) }, ...mais });
 const nomes = (r) => r.map((x) => x[0]);
-const TELAS = [[320, 440], [360, 640], [390, 844], [430, 930], [740, 360]];
+const TELAS = [[320, 440], [360, 445], [360, 640], [390, 844], [430, 930], [740, 360]];
 const terminou = (j, t = 40000) => j.pag.waitForFunction(() => registro.some((r) => r[0] === 'complete'), null, { timeout: t });
 const estado = (j) => j.ver(() => ({ e: __peleja.estado, sala: __peleja.mundo.sala, t: __peleja.mundo.tempo, vida: __peleja.mundo.heroi.vida, x: __peleja.mundo.heroi.x, y: __peleja.mundo.heroi.y }));
 const quaseVencer = (j) => j.ver(() => { const m = __peleja.mundo, c = m.chefe; m.heroi.vida = 5; c.vida = 1; c.x = m.heroi.x + 40; c.y = m.heroi.y; c.est = 'passeia'; });
 /** Toca no meio de um botão, com um toque de verdade. */
 const apertar = async (j, q) => { if (q === '#abrirBau') q = '#abrirBau.on'; await j.f.waitForSelector(q, { timeout: 15000 }); if (q.includes('seguir') || q.includes('encerrar')) await j.pag.waitForTimeout(800); const b = await j.ver((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, q); await j.tocar(...b); await j.pag.waitForTimeout(120); };
 const contar = async (j, n) => nomes(await j.registro()).filter((x) => x === n).length;
+/** A moldura recebe o start por mensagem, um pouco depois. */
+const comecou = async (j, n) => { await j.pag.waitForFunction((n) => registro.filter((r) => r[0] === 'start').length >= n, n, { timeout: 3000 }); assert.equal(await contar(j, 'start'), n); };
 const lerSave = async (j) => { await j.pag.waitForTimeout(800); return j.pag.evaluate(() => JSON.parse(save)); };
 const folheto = (i, mais = {}) => ({ nome: ['Zefa do Boitatá', 'Damião do Curral', 'Tião das Contas Bentas', 'Quitéria dos Dois Punhais'][i % 4], heroi: ['zefa', 'damiao', 'tiao', 'quiteria'][i % 4], lenda: false, marcos: [], semente: 100 + i * 37, numero: i + 1, poderes: P([['brasa', 2], ['redemoinho', 1], ['terco', 3], ['sino', 1], ['laco', 2]]), habitos: { dist: 90, lado: 0, parado: 0 }, titulo: 'A peleja de Quitéria com a Quitéria dos Ramos Ligeiros', contra: 'tiao', ...mais });
 const veterano = (n = 9, mais = {}) => { const f = Array.from({ length: n }, (_, i) => folheto(i, i % 2 ? { promessas: 1 + i % 6, fundo: 16 + i } : {})); return { ...dadosVazios(), partidas: 20, vitorias: n, melhorSala: 15, derrubados: 412, folhetos: f, linhagem: f.slice(-3), proezas: { chapeu: 1, balao: 1 }, ...mais }; };
@@ -28,7 +30,7 @@ const sozinho = async (j) => { assert.deepEqual(j.erros, []); await j.fechar(); 
 /** Nada escrito pode sair da tela nem entrar nos cantos do Playloop. */
 const conferirTextos = (j, onde) => j.ver((onde) => {
   const L = innerWidth, A = innerHeight, ruins = [];
-  for (const e of document.querySelectorAll('#fim.on *, #bau.on *, #abrirBau.on, #letreiro.on, #cartao.on, #abertura.on h1, #abertura.on svg')) {
+  for (const e of document.querySelectorAll('#fim.on *, #bau.on *, #abrirBau.on, #letreiro.on, #cartao.on, #abertura.on h1, #abertura.on svg, #abertura.escolhe #escolha *')) {
     if (!e.textContent.trim() && !['CANVAS', 'svg'].includes(e.tagName)) continue;
     const faixa = document.createRange(); faixa.selectNodeContents(e); const caixas = e.tagName === 'CANVAS' || e.tagName === 'svg' ? [e.getBoundingClientRect()] : [...faixa.getClientRects()];
     for (const r of caixas) {
@@ -212,16 +214,35 @@ const TESTES = {
     const a = await j.ver(() => [__peleja.som.estado().passo, __peleja.mundo.heroi.golpes]); await j.pag.waitForTimeout(3300); const b = await j.ver(() => [__peleja.som.estado().passo, __peleja.mundo.heroi.golpes]);
     assert.equal(b[0] - a[0], b[1] - a[1], 'um passo do xote por batida'); assert.ok(b[1] - a[1] >= 3); await sozinho(j);
   },
-  async 'heróis chegam conforme a pessoa avança'() {
-    for (const [melhorSala, l] of [[5, ['damiao']], [6, ['damiao', 'tiao']], [8, ['damiao', 'tiao', 'quiteria']]]) { const j = await abrirJogo(amb, { save: save(1, [], 5, 77, { partida: null, melhorSala }) }); await j.pronto(); await j.f.waitForFunction((n) => __peleja.mundo.outros.length === n, l.length, { timeout: 9000 }); assert.deepEqual(await j.ver(() => __peleja.mundo.outros.map((o) => o.heroi)), l); await sozinho(j); }
+  async 'escolha: quem já chegou pode ser escolhido, e tocar nos cartões não começa a partida'() {
+    const j = await abrirJogo(amb, { l: 360, a: 445, save: save(1, [], 5, 77, { partida: null, melhorSala: 6 }) }); await j.pronto(); await j.f.waitForSelector('.herois canvas', { timeout: 9000 });
+    assert.deepEqual(await j.ver(() => [...document.querySelectorAll('.herois .botao')].map((b) => b.classList.contains('preso'))), [false, false, false, true]);
+    await apertar(j, '[data-acao="heroi:quiteria"]'); assert.match(await j.ver(() => document.querySelector('#escolha p').textContent), /Quitéria ainda não chegou/); assert.equal(await j.ver(() => __peleja.partida.heroi), 'zefa');
+    await apertar(j, '[data-acao="heroi:damiao"]'); await apertar(j, '[data-acao="jeito:assombrada"]'); await j.f.waitForFunction(() => __peleja.mundo.heroi.tipo === 'damiao' && __peleja.mundo.fama === 1, null, { timeout: 9000 });
+    // no vão entre os cartões, e arrastando em cima deles, também não começa
+    const v = await j.ver(() => { const a = document.querySelectorAll('.herois .botao')[1].getBoundingClientRect(); return [a.right + 2, a.top + 20]; }); await j.tocar(...v); await j.pag.waitForTimeout(200);
+    await j.pag.mouse.move(...v); await j.pag.mouse.down(); await j.pag.mouse.move(v[0] - 60, v[1] - 90, { steps: 5 }); await j.pag.mouse.up();
+    assert.equal(await j.ver(() => __peleja.estado), 'espera'); assert.equal(await contar(j, 'start'), 0);
+    await j.tocar(180, 150); await j.f.waitForFunction(() => __peleja.estado === 'jogo', null, { timeout: 5000 }); assert.deepEqual(await j.ver(() => [__peleja.mundo.heroi.tipo, __peleja.partida.jeito, __peleja.partida.fama]), ['damiao', 'assombrada', 3]);
+    const g = await lerSave(j); assert.equal(g.heroi, 'damiao'); assert.equal(g.jeito, 'assombrada'); assert.equal(g.partida.heroi, 'damiao'); await comecou(j, 1); await sozinho(j);
   },
-  async 'Damião: encostar nele troca de herói e o save lembra'() {
-    const j = await abrirJogo(amb, { save: save(1, [], 5, 77, { partida: null, melhorSala: 5 }) }); await j.pronto(); await j.f.waitForFunction(() => __peleja.mundo.outros[0]?.heroi === 'damiao', null, { timeout: 9000 }); await j.tocar();
-    await j.ver(() => { const m = __peleja.mundo; m.heroi.x = m.outros[0].x; m.heroi.y = m.outros[0].y; }); await j.pag.waitForTimeout(400);
-    assert.equal(await j.ver(() => __peleja.mundo.heroi.tipo), 'damiao'); await j.pag.waitForTimeout(900); const g = await j.pag.evaluate(() => JSON.parse(save)); assert.equal(g.heroi, 'damiao'); await sozinho(j);
+  async 'escolha: trocar e começar no mesmo instante já entra com o herói certo'() {
+    const j = await abrirJogo(amb, { save: save(1, [], 5, 77, { partida: null, melhorSala: 9 }) }); await j.pronto(); await apertar(j, '[data-acao="heroi:tiao"]');
+    await j.ver(() => { const el = document.getElementById('mesa'); window.vez = setInterval(() => { if (__peleja.estado === 'jogo') return clearInterval(window.vez); for (const t of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: 200, clientY: 200, bubbles: true })); }, 16); });
+    await j.f.waitForFunction(() => __peleja.estado === 'jogo', null, { timeout: 9000 }); assert.deepEqual(await j.ver(() => [__peleja.mundo.heroi.tipo, __peleja.partida.heroi, __peleja.mundo.partida === __peleja.partida]), ['tiao', 'tiao', true]); await j.pag.waitForTimeout(500); await sozinho(j);
   },
-  async 'quem ainda não chegou ao chefe não vê Damião'() {
-    const j = await abrirJogo(amb); await j.pronto(); await j.pag.waitForTimeout(1500); assert.deepEqual(await j.ver(() => __peleja.mundo.outros), []); await sozinho(j);
+  async 'na estreia e no meio de uma partida não há escolha: o toque joga'() {
+    for (const s of [undefined, save(4, [['sino', 1]])]) { const j = await abrirJogo(amb, { save: s }); await j.pronto(); await j.pag.waitForTimeout(1200); assert.equal(await j.ver(() => getComputedStyle(document.getElementById('escolha')).display), 'none'); await j.tocar(); await j.f.waitForFunction(() => __peleja.estado === 'jogo', null, { timeout: 5000 }); await sozinho(j); }
+  },
+  async 'tela final: Mudar volta à escolha, e tocar fora recomeça na hora'() {
+    const j = await abrirJogo(amb, { save: save(3, [['sino', 1]], 1, 77, { melhorSala: 6 }) }); await j.pronto(); await j.tocar(); await terminou(j); await j.f.waitForSelector('#fim.pode', { timeout: 8000 }); await j.pag.waitForTimeout(700);
+    await apertar(j, '[data-acao=mudar]'); await j.pag.waitForTimeout(400); assert.equal(await j.ver(() => __peleja.estado), 'espera'); assert.equal(await contar(j, 'start'), 1); await apertar(j, '[data-acao="heroi:damiao"]');
+    await apertar(j, '[data-acao="jeito:mansa"]'); await j.pag.waitForTimeout(500); await j.tocar(200, 200); await j.f.waitForFunction(() => __peleja.estado === 'jogo', null, { timeout: 5000 }); assert.deepEqual(await j.ver(() => [__peleja.mundo.heroi.tipo, __peleja.partida.jeito]), ['damiao', 'mansa']); await comecou(j, 2);
+    await j.ver(() => { __peleja.mundo.heroi.vida = 1; }); await terminou(j); await j.f.waitForSelector('#fim.pode', { timeout: 30000 }); await j.pag.waitForTimeout(700); await j.tocar(200, 120); await j.f.waitForFunction(() => __peleja.estado === 'jogo', null, { timeout: 5000 }); await comecou(j, 3); await sozinho(j);
+  },
+  async 'fama: sala limpa sem se ferir avisa, mostra o número e vai para o save'() {
+    const j = await abrirJogo(amb, { save: save(2, [['sino', 1]]) }); await j.pronto(); await j.tocar(); await j.ver(() => { const m = __peleja.mundo; m.ondas = []; m.inimigos.length = 0; m.heroi.protecao = 99; });
+    await j.f.waitForFunction(() => /fama cresceu/.test(document.querySelector('#letreiro').textContent), null, { timeout: 15000 }); await j.pag.waitForTimeout(300); if (pasta) await j.pag.screenshot({ path: `${pasta}/fama.png` }); await j.ver(() => { const m = __peleja.mundo; m.heroi.x = m.portas[0].x; m.heroi.y = m.portas[0].y; }); await j.f.waitForFunction(() => __peleja.partida.sala === 3, null, { timeout: 5000 }); const g = await lerSave(j); assert.equal(g.partida.fama, 1); assert.equal(g.partida.sala, 3); await sozinho(j);
   },
   async 'save da Etapa 1 continua valendo'() {
     const { heroi, ...velho } = save(4, [['sino', 2]], 3, 5, { vitorias: 1, melhorSala: 5, linhagem: [{ nome: 'Zefa do Triz', poderes: P([['raspao', 2]]), habitos: { dist: 90, lado: 0, parado: 0 }, semente: 3, numero: 1 }] }); velho.versao = 1; delete velho.partida.heroi; delete velho.partida.marcos;

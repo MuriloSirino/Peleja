@@ -27,10 +27,10 @@ export function criarPainel(canvas, figuras) {
     /** @param {number} larg @param {number} alt @param {number} d */
     medir(larg, alt, d) { l = larg; a = alt; dpr = Math.min(3, d); canvas.width = Math.round(l * dpr); canvas.height = Math.round(a * dpr); guarda = {}; ultimo = ''; },
     esquecer() { ultimo = ''; guarda = {}; },
-    /** @param {{sala:number, vida:number, poderes:{id:string,nivel:number}[], fusao:Record<string,boolean>, titulo?:string|null, chefe?:{nome:string, vida:number}|null, semPlaca?:boolean}} e */
+    /** @param {{sala:number, vida:number, poderes:{id:string,nivel:number}[], fusao:Record<string,boolean>, titulo?:string|null, chefe?:{nome:string, vida:number}|null, semPlaca?:boolean, semVida?:boolean, fama?:number}} e */
     desenhar(e) {
       const chefe = e.chefe ? Math.ceil(e.chefe.vida * 60) : -1;
-      const chave = JSON.stringify([e.sala, e.vida, e.poderes, e.titulo, chefe, e.semPlaca, l, a]);
+      const chave = JSON.stringify([e.sala, e.vida, e.poderes, e.titulo, chefe, e.semPlaca, e.semVida, e.fama, l, a]);
       if (chave === ultimo) return;
       ultimo = chave;
       const g = figuras();
@@ -59,10 +59,15 @@ export function criarPainel(canvas, figuras) {
         }, { torto: 0.45, falhas: false }), x, y);
         if (e.chefe) { const q = (w - 50) * Math.max(0, e.chefe.vida); c.fillStyle = V; c.beginPath(); c.moveTo(x + 25, y + 36.4); c.lineTo(x + 25 + q, y + 36.4); c.lineTo(x + 23 + q, y + 42.6); c.lineTo(x + 26, y + 42.6); c.fill(); }
       }
+      if (e.semVida) return; // na escolha, o rodapé é dos cartões
       // corações
       const menor = l < 380 ? 21 : 24, wv = menor * B.heroi.vida + 24, hv = 38, yv = a - hv - 11;
       carimbar(c, fixo('vida', wv, hv, (k) => placa(k, wv, hv, false, true), { falhas: false }), 11, yv);
       for (let i = 0; i < B.heroi.vida; i++) carimbar(c, g[i < e.vida ? 'i_coracao' : 'i_coracaoVazio'], 11 + 8 + menor * (i + 0.5), yv + hv / 2, menor / 33);
+      if (e.fama) {
+        const wf = 58, yf = yv - 31, f = String(e.fama);
+        carimbar(c, fixo('fama' + f, wf, 28, (k) => { placa(k, wf, 28, false, true); estrela(k, 16, 14, 8, V); k.fillStyle = T; k.font = '17px "Alfa Slab One", serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(f, 35, 15); }, { torto: 0.4, falhas: false }), 11, yf);
+      }
       // poderes: fusões primeiro, da direita para a esquerda
       // (a fusão fica no lugar dos dois poderes que a formam: sobra mais arena à vista)
       const juntas = Object.entries(FUSOES).filter(([f]) => e.fusao[f]), dentro = juntas.flatMap(([, f]) => f.de);

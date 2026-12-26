@@ -2,12 +2,13 @@
 // Formato do save: versão, validação campo a campo e migração. Não fala com o Playloop.
 import { B } from './balanco.js';
 import { FUSOES, PODERES } from './poderes.js';
-import { anotacaoVazia } from './partida.js';
+import { anotacaoVazia, trechoDe } from './partida.js';
 import { HEROIS, LENDAS, titulo } from './linhagem.js';
 import { PROEZAS } from './proezas.js';
 import { PROMESSAS } from './promessas.js';
+import { PELEJAS, tetoDe } from './fama.js';
 
-export const VERSAO = 5;
+export const VERSAO = 6;
 export const LIMITE = 90 * 1024; // folga abaixo dos 100 KB do Playloop
 export const MAX_FOLHETOS = 60;
 const SALA_MAXIMA = 9999;
@@ -16,13 +17,13 @@ const SALA_MAXIMA = 9999;
  * @typedef {{versao:number, partida:import('./partida.js').Partida|null, linhagem:import('./linhagem.js').Campeao[],
  *   folhetos:import('./linhagem.js').Campeao[], proezas:Record<string,number>, vistos:string[],
  *   promessas:string[], derrubados:number,
- *   heroi:string, partidas:number, vitorias:number, melhorSala:number, melhorPontos:number}} Dados
+ *   jeito:import('./fama.js').Jeito, heroi:string, partidas:number, vitorias:number, melhorSala:number, melhorPontos:number}} Dados
  *   proezas: as cumpridas (1); promessas: as escolhidas para a próxima descida; derrubados: a soma de todas as partidas
  */
 
 /** @returns {Dados} */
 export const dadosVazios = () => ({
-  versao: VERSAO, partida: null, linhagem: [], folhetos: [], proezas: {}, vistos: [], promessas: [], derrubados: 0, heroi: 'zefa',
+  versao: VERSAO, partida: null, linhagem: [], folhetos: [], proezas: {}, vistos: [], promessas: [], derrubados: 0, heroi: 'zefa', jeito: 'braba',
   partidas: 0, vitorias: 0, melhorSala: 0, melhorPontos: 0,
 });
 
@@ -54,6 +55,8 @@ export const MIGRACOES = {
   },
   // o Chapéu passou a vir aberto e o Espinho virou proeza: quem já jogava fica com os dois
   4: (d) => { const p = d.partida, x = /** @type {string[]} */ (['espinho', 'chapeu']); return { ...d, versao: 5, proezas: { ...d.proezas, espinho: 1 }, partida: p && Array.isArray(p.fechados) ? { ...p, fechados: p.fechados.filter((/** @type {string} */ id) => !x.includes(id)) } : p }; },
+  // chegou a escolha da peleja: quem já jogava segue na Braba, sem fama nenhuma
+  5: (d) => ({ ...d, versao: 6 }),
 };
 
 const num = (/** @type {any} */ v, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ padrao) =>
@@ -69,6 +72,7 @@ function lerPoderes(l) {
 }
 
 const lerHeroi = (/** @type {any} */ h) => (typeof h === 'string' && Object.hasOwn(HEROIS, h) ? h : 'zefa');
+const lerJeito = (/** @type {any} */ j) => /** @type {import('./fama.js').Jeito} */ (typeof j === 'string' && Object.hasOwn(PELEJAS, j) ? j : 'braba');
 const lerChaves = (/** @type {any} */ l, /** @type {object} */ validas) => /** @type {string[]} */ (Array.isArray(l) ? [...new Set(l.filter((k) => typeof k === 'string' && Object.hasOwn(validas, k)))] : []);
 const lerMarcos = (/** @type {any} */ l) => (Array.isArray(l) ? l.slice(0, B.andares).map(lerPoderes) : []);
 
@@ -81,6 +85,7 @@ function lerCampeao(c) {
   return {
     ...(fechados.length ? { fechados } : {}),
     ...(typeof c.titulo === 'string' && c.titulo ? { titulo: c.titulo.slice(0, 90), contra: lerHeroi(c.contra) } : {}),
+    ...(c.jeito ? { jeito: lerJeito(c.jeito) } : {}),
     ...(c.promessas ? { promessas: int(c.promessas, 0, 9, 0) } : {}), ...(c.fundo ? { fundo: int(c.fundo, 0, SALA_MAXIMA, 0) } : {}),
     nome: c.nome.slice(0, 40), heroi: lerHeroi(c.heroi), lenda: false, semente: int(c.semente, 0, 4294967295, 1), numero: int(c.numero, 0, 1e6, 1),
     marcos: lerMarcos(c.marcos), poderes, habitos: { dist: num(h.dist, 30, 260, 95), lado: num(h.lado, -1, 1, 0), parado: num(h.parado, 0, 1, 0) },
@@ -92,6 +97,7 @@ function lerPartida(p) {
   if (!p || typeof p !== 'object' || typeof p.semente !== 'number' || !Number.isFinite(p.semente)) return null;
   const sala = int(p.sala, 0, SALA_MAXIMA, 0), vida = int(p.vida, 0, B.heroi.vida, 0);
   if (sala < 1 || vida < 1) return null;
+  const jeito = lerJeito(p.jeito);
   const habitos = anotacaoVazia();
   for (const k of /** @type {(keyof typeof habitos)[]} */ (Object.keys(habitos))) habitos[k] = num(p.habitos && p.habitos[k], 0, 1e7, 0);
   return {
@@ -99,6 +105,7 @@ function lerPartida(p) {
     primeiro: Object.hasOwn(PODERES, p.primeiro) ? p.primeiro : 'brasa', poderes: lerPoderes(p.poderes), habitos,
     heroi: lerHeroi(p.heroi), marcos: lerMarcos(p.marcos), fechados: lerChaves(p.fechados, PROEZAS), promessas: lerChaves(p.promessas, PROMESSAS),
     feitos: { limpas: int(p.feitos && p.feitos.limpas, 0, 1e6, 0), sino: int(p.feitos && p.feitos.sino, 0, 1e6, 0) },
+    jeito, fama: int(p.fama, B.fama.comeca[jeito], tetoDe(jeito, trechoDe(sala)), B.fama.comeca[jeito]),
   };
 }
 
@@ -124,7 +131,7 @@ export function lerDados(bruto) {
     dados: {
       versao: VERSAO, partida: lerPartida(d.partida), linhagem: lista(d.linhagem).slice(-3), folhetos: lista(d.folhetos).slice(-MAX_FOLHETOS), proezas,
       vistos: Array.isArray(d.vistos) ? [...new Set(d.vistos.filter((/** @type {any} */ x) => typeof x === 'string' && x.length < 20))].slice(0, 90) : [],
-      heroi: lerHeroi(d.heroi), partidas: int(d.partidas, 0, 1e9, 0), vitorias,
+      heroi: lerHeroi(d.heroi), jeito: lerJeito(d.jeito), partidas: int(d.partidas, 0, 1e9, 0), vitorias,
       promessas: vitorias ? lerChaves(d.promessas, PROMESSAS) : [], derrubados: int(d.derrubados, 0, 1e12, 0), melhorSala, melhorPontos: int(d.melhorPontos, 0, 1e9, 0),
     },
   };

@@ -6,6 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { PODERES } from '../js/regras/poderes.js';
 import { fechadosDe } from '../js/regras/proezas.js';
+import { PELEJAS } from '../js/regras/fama.js';
 import { PROMESSAS } from '../js/regras/promessas.js';
 import { NIVEIS, jogar } from './robo.mjs';
 
@@ -40,6 +41,18 @@ if (!isMainThread) {
   };
   const grupo = (nome, base, passo, linhagem, op) => Array.from({ length: N }, (_, i) => ({ nome, semente: base + i * passo, linhagem: linhagem ? [linhagem[i % linhagem.length], linhagem[(i * 7 + 3) % linhagem.length]] : null, op }));
 
+  const heroi = (process.argv.find((a) => a.startsWith('--heroi=')) || '').slice(8);
+  if (process.argv.includes('--pelejas')) {
+    // o que cada peleja faz com quem começa do zero, e até onde vai a descida sem fim
+    const gs = Object.keys(PELEJAS).flatMap((jeito) => ['iniciante', 'mediano', 'bom', 'mestre'].map((n) => ({ jeito, n })));
+    const rs = await rodar(gs.flatMap(({ jeito, n }) => grupo(n, 4000, 7919, null, { jeito, heroi: heroi || 'zefa', fechados: fechadosDe({}), fundo: process.argv.includes('--fundo') })));
+    gs.forEach(({ jeito, n }, i) => {
+      const l = rs.slice(i * N, (i + 1) * N), s = l.filter((r) => r.venceu).map((r) => r.sala).sort((a, b) => a - b);
+      relato(jeito + ' ' + n, l);
+      if (process.argv.includes('--fundo') && s.length) console.log(`   sem fim: metade até a sala ${s[(s.length - 1) >> 1]}, máximo ${s[s.length - 1]}`);
+    });
+    process.exit(0);
+  }
   if (process.argv.includes('--quarta')) {
     const ids = Object.keys(PROMESSAS), gs = [
       ['mediano no começo', 'mediano', { fechados: fechadosDe({}) }], ['iniciante no começo', 'iniciante', { fechados: fechadosDe({}) }], ['bom no começo', 'bom', { fechados: fechadosDe({}) }],
@@ -54,7 +67,7 @@ if (!isMainThread) {
     });
     process.exit(0);
   }
-  const nomes = Object.keys(NIVEIS), quais = (process.argv.find((a) => a.startsWith('--heroi=')) || '').slice(8), herois = quais ? quais.split(',') : ['zefa', 'damiao', 'tiao', 'quiteria'];
+  const nomes = Object.keys(NIVEIS).filter((n) => n !== 'mestre'), herois = heroi ? heroi.split(',') : ['zefa', 'damiao', 'tiao', 'quiteria'];
   const todos = await rodar(herois.flatMap((heroi) => nomes.flatMap((n) => grupo(n, 1000, 7919, null, { heroi }))));
   let campeoes = [];
   herois.forEach((heroi, j) => nomes.forEach((nome, k) => {

@@ -2,6 +2,7 @@
 // A descida: o que passa de uma sala para outra e o que vai para o save.
 import { B } from './balanco.js';
 import { criarSorteio, misturar } from './sorteio.js';
+import { famaDepois } from './fama.js';
 import { PODERES, FUSOES, resumir, somarPoder } from './poderes.js';
 
 /**
@@ -9,10 +10,12 @@ import { PODERES, FUSOES, resumir, somarPoder } from './poderes.js';
  * @typedef {{semente:number, sala:number, vida:number, pontos:number, primeiro:string,
  *   poderes:import('./poderes.js').Poder[], habitos:Anotacao, heroi:string,
  *   marcos:import('./poderes.js').Poder[][],
- *   fechados:string[], promessas:string[], feitos:{limpas:number, sino:number}}} Partida
+ *   fechados:string[], promessas:string[], feitos:{limpas:number, sino:number},
+ *   jeito:import('./fama.js').Jeito, fama:number}} Partida
  *   marcos: os poderes que a pessoa tinha ao vencer cada andar
  *   fechados: poderes e fusões que ainda não apareciam para ela; promessas: as que valem nesta descida
  *   feitos: o que as proezas contam de uma sala para outra
+ *   jeito: a peleja escolhida; fama: o quanto a horda já aperta
  */
 
 /** Andar de uma sala: 1 = Sertão, 2 = Mata, 3 = Noite; na descida sem fim, eles voltam nessa ordem. @param {number} sala */
@@ -27,13 +30,13 @@ export const ULTIMA = B.andares * B.salasPorAndar;
 export const anotacaoVazia = () => ({ t: 0, dist: 0, n: 0, esq: 0, dir: 0, parado: 0 });
 
 /** @param {number} semente @param {boolean} [estreia] a primeira de todas começa com o Rastro de Brasa @param {string} [heroi]
- * @param {string[]} [fechados] @param {string[]} [promessas] @returns {Partida} */
-export function novaPartida(semente, estreia = false, heroi = 'zefa', fechados = [], promessas = []) {
+ * @param {string[]} [fechados] @param {string[]} [promessas] @param {import('./fama.js').Jeito} [jeito] @returns {Partida} */
+export function novaPartida(semente, estreia = false, heroi = 'zefa', fechados = [], promessas = [], jeito = 'braba') {
   const s = criarSorteio(misturar(semente, 1));
   return {
     semente: semente >>> 0, sala: 1, vida: B.heroi.vida, pontos: 0,
     primeiro: estreia ? 'brasa' : s.um(Object.keys(PODERES).filter((id) => !fechados.includes(id))), poderes: [], habitos: anotacaoVazia(),
-    heroi, marcos: [], fechados: [...fechados], promessas: [...promessas], feitos: { limpas: 0, sino: 0 },
+    heroi, marcos: [], fechados: [...fechados], promessas: [...promessas], feitos: { limpas: 0, sino: 0 }, jeito, fama: B.fama.comeca[jeito],
   };
 }
 
@@ -45,7 +48,7 @@ export function novaPartida(semente, estreia = false, heroi = 'zefa', fechados =
 export function ofertas(partida, poderes, quantas = 3) {
   const s = criarSorteio(misturar(partida.semente, partida.sala, 31));
   const tem = resumir(poderes, partida.fechados), fechado = (/** @type {string} */ id) => partida.fechados.includes(id);
-  const niveis = partida.sala >= 4 ? 2 : 1; // sala com encantados ou chefe: prêmio melhor
+  const niveis = noAndar(partida.sala) >= B.premioDobrado[partida.jeito] ? 2 : 1; // depois do chefe, prêmio melhor
   const muitos = poderes.length >= B.muitosPoderes;
   const pool = Object.keys(PODERES).filter((id) => !fechado(id) && (tem.nivel[id] || 0) < B.nivelMaximo).map((id) => {
     let peso = tem.nivel[id] ? (muitos ? 1.6 : 0.8) : muitos ? 0.5 : 1; // com muitos, melhor fortalecer os que tem
@@ -76,7 +79,7 @@ export const copiar = (l) => l.map((p) => ({ id: p.id, nivel: p.nivel }));
 export function proximaSala(p, m) {
   const e = m.escolha, cura = e && e.id === 'coracao' ? 1 : 0;
   return {
-    ...p, heroi: m.heroi.tipo, sala: p.sala + 1, marcos: noAndar(p.sala) === B.salasPorAndar && p.marcos.length < B.andares ? [...p.marcos, copiar(m.poderes)] : p.marcos, vida: Math.min(B.heroi.vida, m.heroi.vida + cura), pontos: m.pontos,
+    ...p, sala: p.sala + 1, fama: famaDepois(p, m.feitos.feridas, m.heroi.vida, trechoDe(p.sala)), marcos: noAndar(p.sala) === B.salasPorAndar && p.marcos.length < B.andares ? [...p.marcos, copiar(m.poderes)] : p.marcos, vida: Math.min(B.heroi.vida, m.heroi.vida + cura), pontos: m.pontos,
     feitos: { limpas: m.feitos.feridas ? 0 : p.feitos.limpas + 1, sino: p.feitos.sino + m.feitos.sino },
     poderes: e && !cura ? somarPoder(m.poderes, e.id, e.niveis) : copiar(m.poderes), habitos: somarHabitos(p.habitos, m.habitos),
   };

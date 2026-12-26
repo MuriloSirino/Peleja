@@ -85,13 +85,30 @@ h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
 .botao { font: 400 15px/1 "Alfa Slab One", serif; padding: 12px 16px 13px; color: var(--tinta); background: var(--papel); border: 3px solid var(--tinta); cursor: pointer; pointer-events: auto; white-space: nowrap; }
 .botao.forte { background: var(--tinta); color: var(--papel); }
 .botao.aperta { transform: scale(.94); }
-#abrirBau { position: absolute; right: 13px; bottom: 13px; padding: 12px 18px 13px; display: none; }
+#abrirBau { position: absolute; right: 13px; bottom: 13px; padding: 12px 18px 13px; display: none; z-index: 1; /* por cima do painel da escolha */ }
 #abrirBau.on { display: block; }
 .folha .rodape { display: flex; gap: 10px; align-items: center; justify-content: center; }
 .folha .rodape .toque { white-space: nowrap; font-size: clamp(13.5px, 4.2vw, 17px); padding: 11px 15px 13px; }
 .folha .rodape .botao { padding: 11px 14px 12px; }
 .folha .rodape .forte { font-size: clamp(14px, 4.4vw, 17px); padding: 13px min(16px, 3.6vw) 14px; }
 @media (max-width: 350px) { .folha .rodape .botao { font-size: 14px; padding: 12px 11px 13px; } }
+/* escolher herói e peleja, antes de começar */
+#escolha { position: absolute; left: 13px; right: 13px; bottom: 13px; display: none; pointer-events: auto; flex-direction: column; gap: 6px; }
+.escolhe #escolha { display: flex; }
+#abertura.escolhe svg, #abertura.gravando svg { display: none; }
+#escolha p { align-self: center; font: 600 14.5px/1.15 "Zilla Slab", serif; min-height: 34px; display: grid; place-items: center; text-align: center; max-width: 34ch; text-wrap: balance; background: var(--papel); padding: 1px 9px; }
+#escolha .convite { font: 400 15px/1.15 "Alfa Slab One", serif; color: var(--heroi); animation: bate 1s steps(2) infinite; }
+.herois { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; width: 100%; max-width: 400px; align-self: center; }
+.herois .botao { padding: 3px 0 5px; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.herois canvas { width: 50px; height: 52.3px; }
+.herois b { font: 400 12.5px/1 "Alfa Slab One", serif; }
+.herois .esta { border-color: var(--heroi); box-shadow: inset 0 0 0 2px var(--heroi); padding-bottom: 0; }
+.herois .esta b { align-self: stretch; text-align: center; background: var(--heroi); color: var(--papel); padding: 1px 0 6px; margin-bottom: -1px; }
+.herois .preso { border-style: dashed; }
+.pelejas { display: flex; margin-right: 76px; }
+.pelejas .botao { flex: 1 1 auto; text-align: center; font-size: 12.5px; padding: 13px 5px 14px; margin-left: -3px; }
+.pelejas .botao:first-child { margin-left: 0; }
+.pelejas .esta { background: var(--tinta); color: var(--papel); }
 #letreiro.proeza { background: var(--heroi); color: var(--papel); }
 .folha .proeza { max-width: 36ch; text-wrap: balance; }
 .folha.parado, .folha.folheto.parado .capa { animation: none; }
@@ -154,6 +171,10 @@ h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
   #bau .preso .capa { height: 100%; }
   #bau .nota { margin-bottom: 4px; max-width: none; }
   .botao { padding: 9px 14px 10px; font-size: 14px; } .folha .rodape .forte { font-size: 15px; padding: 9px 14px 10px; }
+  #escolha { left: 50%; right: auto; width: 400px; margin-left: -200px; bottom: 10px; gap: 4px; }
+  #escolha p { min-height: 18px; max-width: none; }
+  .herois canvas { width: 36px; height: 37.6px; }
+  .pelejas { margin-right: 0; } .pelejas .botao { padding: 9px 5px 10px; }
   #abertura h1 { top: 26px; font-size: 66px; }
   #letreiro.peleja { top: auto; bottom: 14px; max-width: 440px; padding: 10px 24px 12px; }
   #letreiro.peleja b { font-size: 21px; }

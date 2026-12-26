@@ -13,6 +13,7 @@ export const NIVEIS = {
   iniciante: { reacao: 0.5, atencao: 0.45, ritmo: 0.36, tremor: 0.9, caca: 0.4, rival: 0.3 },
   mediano: { reacao: 0.42, atencao: 0.65, ritmo: 0.26, tremor: 0.6, caca: 0.7, rival: 0.6, danca: 0.45 },
   bom: { reacao: 0.32, atencao: 0.88, ritmo: 0.16, tremor: 0.3, caca: 1, rival: 0.9, danca: 0.8 },
+  mestre: { reacao: 0.25, atencao: 0.96, ritmo: 0.12, tremor: 0.15, caca: 1, rival: 1, danca: 0.95 }, // só entra na medição das pelejas
 };
 
 export function criarRobo(nome, semente) {
@@ -89,10 +90,10 @@ export function criarRobo(nome, semente) {
 
 /** Joga uma partida inteira. */
 export function jogar(nome, semente, linhagem = [], op = {}) {
-  let p = novaPartida(semente, op.estreia, op.heroi, op.fechados, op.promessas);
+  let p = novaPartida(semente, op.estreia, op.heroi, op.fechados, op.promessas, op.jeito);
   if (op.sala) { p.sala = op.sala; p.poderes = op.poderes; p.vida = op.vida || 5; }
   if (op.proibir) p.primeiro = op.proibir.includes(p.primeiro) ? (op.proibir.includes('sino') ? 'chapeu' : 'sino') : p.primeiro;
-  const r = { sala: 1, venceu: false, tempos: [], golpes: [], poderes: [], primeiro: 0, pegou: 0, fugiu: 0, causa: '', pontos: 0, campeao: null, feitos: {}, derrubados: 0, vivos: 0, vidas: [], fusoes: [], travou: false, roubos: 0 };
+  const r = { sala: 1, venceu: false, tempos: [], golpes: [], poderes: [], primeiro: 0, pegou: 0, fugiu: 0, causa: '', pontos: 0, campeao: null, feitos: {}, derrubados: 0, vivos: 0, vidas: [], fusoes: [], travou: false, roubos: 0, famas: [] };
   for (;;) {
     const m = criarMundo(p, chefeDoAndar(linhagem, andarDe(p.sala))), robo = criarRobo(nome, misturar(semente, p.sala));
     let luta = 0;
@@ -112,7 +113,7 @@ export function jogar(nome, semente, linhagem = [], op = {}) {
       m.eventos.length = 0;
     }
     r.sala = p.sala; r.tempos[p.sala - 1] = luta; r.vidas[p.sala - 1] = m.heroi.vida; r.pontos = m.pontos;
-    r.derrubados += m.derrubados;
+    r.derrubados += m.derrubados; r.famas[p.sala - 1] = p.fama;
     for (const k of ['golpe', 'encantado', 'triz', 'volta', 'sino', 'pegou', 'antes']) r.feitos[k] = Math.max(r.feitos[k] || 0, m.feitos[k]);
     r.feitos.limpas = Math.max(r.feitos.limpas || 0, p.feitos.limpas + (m.feitos.feridas || m.fim === 'derrota' ? 0 : 1)); r.feitos.sinos = p.feitos.sino + m.feitos.sino;
     if (m.fim === 'porta' && m.heroi.vida === 1) r.feitos.umCoracao = 1;

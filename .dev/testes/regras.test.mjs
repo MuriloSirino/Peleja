@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { famaDepois } from '../../js/regras/fama.js';
 import { B } from '../../js/regras/balanco.js';
 import { criarMundo, passo, seguir, estreias, estreiasDaMata, estreiasDaNoite, montarOndas } from '../../js/regras/mundo.js';
 import { andarDe, novaPartida, ofertas, proximaSala, trechoDe } from '../../js/regras/partida.js';
@@ -126,7 +127,8 @@ test('as portas oferecem três poderes diferentes e avisam a fusão', () => {
     const o = ofertas(p, l); assert.equal(new Set(o.map((x) => x.id)).size, 3);
     for (const x of o) { assert.equal(x.fusao, x.id === 'redemoinho' ? 'boitata' : null); if (x.fusao) avisou++; }
   }
-  assert.ok(avisou > 100); assert.equal(ofertas({ ...novaPartida(1), sala: 4 }, [])[0].niveis, 2);
+  assert.ok(avisou > 100); const niveis = (jeito, sala) => ofertas({ ...novaPartida(1, false, 'zefa', [], [], jeito), sala }, [])[0].niveis;
+  assert.deepEqual([4, 5, 6].map((n) => niveis('braba', n)), [1, 2, 1], 'na Braba, o prêmio dobrado é o do chefe'); assert.equal(niveis('mansa', 4), 2);
 });
 test('os 16 poderes existem, quatro por família, e nenhuma fusão usa o mesmo poder duas vezes', () => {
   const f = {}; for (const p of Object.values(PODERES)) f[p.familia] = (f[p.familia] || 0) + 1;
@@ -168,13 +170,21 @@ test('o laço de Damião alcança longe, puxa e aperta mais quando há mais gent
   assert.ok(dano(4) > dano(1));
   const z = vazio(); pronto(z, 'corpo', 110, 0).tonto = 9; passo(z, { x: 0, y: 0 }); assert.ok(!z.eventos.some((q) => q.tipo === 'facao'), 'o facão de Zefa não chega lá');
 });
-test('encostar em quem espera troca de herói, e a partida guarda a troca', () => {
-  const p = novaPartida(4), m = criarMundo(p, LENDAS[0], ['damiao', 'tiao', 'quiteria']); m.ondas = [{ t: 999, tipo: 'corpo', n: 1, e: 0 }];
-  rodar(m, 1.2, (w) => { const o = w.outros[0]; return o && o.armado ? { x: o.x - w.heroi.x, y: o.y - w.heroi.y } : { x: 0, y: 0 }; });
-  assert.equal(m.heroi.tipo, 'damiao'); assert.deepEqual(m.outros.map((o) => o.heroi), ['zefa', 'tiao', 'quiteria']);
-  m.escolha = { id: 'sino', niveis: 1 }; assert.equal(proximaSala(p, m).heroi, 'damiao');
-  m.mudarPoderes([{ id: 'sino', nivel: 1 }]); rodar(m, 0.1); assert.deepEqual(m.outros, [], 'depois do primeiro poder, vai embora');
-  assert.deepEqual(criarMundo({ ...p, sala: 2 }, LENDAS[0], ['damiao']).outros, []);
+test('fama: sobe para quem não se fere, desce para quem apanha, e cada peleja tem o seu limite', () => {
+  const p = (jeito, fama) => ({ ...novaPartida(4, false, 'damiao', [], [], jeito), fama });
+  assert.equal(novaPartida(4).jeito, 'braba'); assert.equal(novaPartida(4).fama, 0); assert.equal(novaPartida(4, false, 'zefa', [], [], 'assombrada').fama, B.fama.comeca.assombrada);
+  assert.equal(famaDepois(p('braba', 2), 0, 5), 3); assert.equal(famaDepois(p('braba', 2), 1, 4), 2); assert.equal(famaDepois(p('braba', 2), 2, 3), 1); assert.equal(famaDepois(p('braba', 4), 2, 1), 2); assert.equal(famaDepois(p('braba', 0), 4, 1), 0);
+  assert.equal(famaDepois(p('mansa', 0), 0, 5), 0, 'a Mansa nunca aperta'); assert.equal(famaDepois(p('assombrada', 3), 4, 1), 3, 'a Assombrada não alivia abaixo do começo');
+  assert.equal(famaDepois(p('braba', B.fama.teto.braba), 0, 5), B.fama.teto.braba); assert.ok(famaDepois(p('braba', B.fama.teto.braba), 0, 5, 1) > B.fama.teto.braba, 'mais fundo, sobe mais');
+  const m = criarMundo(p('braba', 2), LENDAS[0]); m.escolha = { id: 'sino', niveis: 1 }; const q = proximaSala(m.partida, m); assert.equal(q.fama, 3); assert.equal(q.jeito, 'braba'); assert.equal(q.heroi, 'damiao');
+});
+test('fama aperta a sala sem passar dos limites: aviso, horda e tipos', () => {
+  const com = (sala, fama) => criarMundo({ ...novaPartida(4, false, 'zefa', [], [], 'assombrada'), sala, fama, poderes: [{ id: 'sino', nivel: 1 }] }, LENDAS[0]), horda = (m) => m.ondas.reduce((n, o) => n + o.n, 0);
+  for (const sala of [3, 7, 12, 14, 27, 44]) {
+    const a = com(sala, 0), b = com(sala, 14); assert.ok(b.atacantes > a.atacantes || a.atacantes >= B.fundo.atacantesMaximo); assert.ok(horda(b) > horda(a)); assert.ok(horda(b) <= horda(a) * 2, `sala ${sala}: ${horda(a)} → ${horda(b)}`); assert.ok(b.folego <= B.fundo.folegoMaximo);
+    assert.deepEqual([...new Set(b.ondas.map((o) => o.tipo))].sort(), [...new Set(a.ondas.map((o) => o.tipo))].sort(), 'fama não inventa bicho');
+  }
+  assert.ok(com(5, 9).chefe.vida > com(5, 0).chefe.vida);
 });
 
 // ---- Mata

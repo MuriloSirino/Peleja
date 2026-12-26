@@ -17,9 +17,9 @@ export const HEROIS = {
  * @typedef {{dist:number, lado:number, parado:number}} Habitos
  *   dist: distância média da luta; lado: -1 (esquerda) a 1 (direita); parado: 0 a 1
  * @typedef {{nome:string, heroi:string, lenda:boolean, poderes:import('./poderes.js').Poder[], habitos:Habitos, semente:number, numero:number,
- *   marcos:import('./poderes.js').Poder[][], fechados?:string[], titulo?:string, contra?:string, promessas?:number, fundo?:number}} Campeao
+ *   marcos:import('./poderes.js').Poder[][], fechados?:string[], titulo?:string, contra?:string, promessas?:number, fundo?:number, jeito?:import('./fama.js').Jeito}} Campeao
  *   marcos: os poderes ao fim de cada andar; "poderes" são os do fim da partida
- *   fechados: fusões que ainda não existiam para a pessoa. Do folheto: título, herói vencido, quantas promessas, sala mais funda
+ *   fechados: fusões que ainda não existiam para a pessoa. Do folheto: título, herói vencido, quantas promessas, sala mais funda, peleja
  */
 
 /** Lendas que ocupam o lugar enquanto não há campeões. @type {Campeao[]} */

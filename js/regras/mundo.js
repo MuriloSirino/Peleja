@@ -17,20 +17,19 @@ import { contagem } from './proezas.js';
 /**
  * @param {import('./partida.js').Partida} partida
  * @param {import('./linhagem.js').Campeao} campeao o rival, que é também o chefe
- * @param {string[]} [outros] heróis que esperam no começo da primeira sala; encostar em um troca
  * @returns {Mundo}
  */
-export function criarMundo(partida, campeao, outros = []) {
+export function criarMundo(partida, campeao) {
   const { l, a } = B.arena;
   const semente = misturar(partida.semente, partida.sala);
   const chefao = noAndar(partida.sala) === B.salasPorAndar;
-  const trecho = trechoDe(partida.sala), vale = valendo(partida);
+  const trecho = trechoDe(partida.sala), vale = valendo(partida), F = B.fama;
+  const fama = partida.sala === 1 ? Math.min(1, partida.fama) : partida.fama; // na primeira sala ainda não há poder
   const m = {
     // grau: força do chefe; depois da peleja final, todos lutam como na Noite
-    sala: partida.sala, andar: andarDe(partida.sala), grau: trecho ? B.andares : andarDe(partida.sala), vale, folego: 1 + B.fundo.folego * trecho + B.fundo.folegoMais * trecho * trecho, feitos: contagem(), ultima: partida.sala === ULTIMA, tempo: 0, fase: chefao ? 'chefe' : 'luta', fim: /** @type {null|string} */ (null),
+    sala: partida.sala, andar: andarDe(partida.sala), grau: trecho ? B.andares : andarDe(partida.sala), vale, fama, folego: Math.min(B.fundo.folegoMaximo, 1 + B.fundo.folego * trecho + B.fundo.folegoMais * trecho * trecho + F.vida * fama), ligeiro: Math.min(F.ligeiroMaximo, 1 + F.ligeiro * fama), feitos: contagem(), ultima: partida.sala === ULTIMA, tempo: 0, fase: chefao ? 'chefe' : 'luta', fim: /** @type {null|string} */ (null),
     sorte: criarSorteio(semente), sorteRival: criarSorteio(misturar(semente, 77)),
-    campeao, partida, proximoId: 0, atacantes: (trecho ? Math.min(B.fundo.atacantesMaximo, B.fundo.atacantes + B.fundo.maisAtacantes * trecho) : B.atacantes[partida.sala - 1]) + (vale.includes('cerco') ? B.promessas.cerco : 0),
-    outros: (partida.sala === 1 ? outros : []).slice(0, 3).map((heroi, i) => ({ heroi, x: l / 2 + B.troca.lugares[i][0], y: a / 2 + B.troca.lugares[i][1], armado: true })),
+    campeao, partida, proximoId: 0, atacantes: (trecho ? Math.min(B.fundo.atacantesMaximo, B.fundo.atacantes + B.fundo.maisAtacantes * trecho) : B.atacantes[partida.sala - 1]) + (vale.includes('cerco') ? B.promessas.cerco : 0) + Math.round(F.atacantes * fama),
     heroi: {
       tipo: partida.heroi, x: l / 2, y: chefao ? a * 0.42 : a / 2, vx: 0, vy: 0, r: B.heroi.raio, vida: partida.vida, protecao: 0, dor: 0,
       rumo: -Math.PI / 2, rumoAntes: /** @type {null|number} */ (null), andando: false, olha: 1, golpeT: 0, golpeAng: 0, golpes: 0, golpeEm: -9,
@@ -88,7 +87,8 @@ export function montarOndas(partida) {
   const novo = ordem[vez];
   const outro = vez > 0 ? s.um(ordem.slice(0, vez)) : novo;
   const base = B.salas[trecho ? (B.andares - 1) * B.salasPorAndar + n - 1 : partida.sala - 1] || [];
-  const horda = Math.min(B.fundo.hordaMaxima, 1 + B.fundo.horda * trecho), fora = visitas(partida), visita = partida.sala > 1 && fora.length ? fora[n % fora.length] : '';
+  const fama = partida.sala === 1 ? 0 : partida.fama, maisEnc = B.encantos[partida.sala] || trecho ? Math.floor(B.fama.encantados * fama) : 0; // encantado só depois da estreia dele
+  const horda = Math.min(B.fundo.hordaMaxima, 1 + B.fundo.horda * trecho) * Math.min(B.fama.hordaMaxima, 1 + B.fama.horda * fama), fora = visitas(partida), visita = partida.sala > 1 && fora.length ? fora[n % fora.length] : '';
   const temOutro = base.some((/** @type {any} */ o) => o.q === 'outro');
   const fortes = Math.min(B.fundo.fortesMaximo, B.fundo.fortes * trecho), ritmo = 1 - Math.min(B.fundo.pressaMaxima, B.fundo.pressa * trecho);
   let novos = 0;
@@ -96,8 +96,8 @@ export function montarOndas(partida) {
     // quem vem de outro andar toma o lugar do segundo tipo; onde só há um, divide as ondas com ele
     let tipo = o.q === 'novo' ? novo : o.q === 'outro' ? visita || outro : 'corpo';
     if (visita && !temOutro && o.q === 'novo' && novos++ === 1) tipo = visita;
-    const corpo = tipo === 'corpo', q = corpo ? Math.round(o.n * horda) : o.n + (o.t ? fortes : 0) + (visita && tipo === visita ? B.promessas.visitas : 0);
-    return { t: o.t * ritmo, n: q, e: Math.min(q, (o.e || 0) + (corpo && vale.includes('encanto') ? B.promessas.encantados : 0)), tipo };
+    const corpo = tipo === 'corpo', q = corpo ? Math.round(o.n * horda) : o.n + (o.t ? fortes + Math.floor(B.fama.fortes * fama) : 0) + (visita && tipo === visita ? B.promessas.visitas : 0);
+    return { t: o.t * ritmo, n: q, e: Math.min(q, (o.e || 0) + (corpo && vale.includes('encanto') ? B.promessas.encantados : 0) + (corpo && o.e ? maisEnc : 0)), tipo };
   });
 }
 
@@ -148,7 +148,7 @@ function abrirPortas(m) {
   m.fase = 'portas';
   m.currais = [];
   m.pocas = [];
-  m.pontos += B.pontos.sala;
+  m.pontos += Math.round(B.pontos.sala * (1 + B.fama.pontos * m.fama));
   m.fogos = m.fogos.filter((/** @type {any} */ f) => !f.mal);
   m.tiros = [];
   const cima = h.y - p.afasta > 70;
@@ -386,22 +386,6 @@ function anotar(m, dt) {
   }
 }
 
-/** Os outros heróis esperam até o primeiro poder cair. @param {Mundo} m */
-function passoTroca(m) {
-  const h = m.heroi;
-  if (!m.outros.length) return;
-  for (const o of m.outros) {
-    const d = dist(o, h);
-    if (!o.armado) o.armado = d > B.troca.solta;
-    else if (d < B.troca.pegar) {
-      const antes = h.tipo;
-      h.tipo = o.heroi; o.heroi = antes; o.armado = false; h.golpeT = 0;
-      evento(m, 'troca', { x: h.x, y: h.y, heroi: h.tipo });
-    }
-  }
-  if (m.brinde || m.poderes.length) { for (const o of m.outros) evento(m, 'outroSai', { x: o.x, y: o.y }); m.outros = []; }
-}
-
 /** Depois da peleja final, segue para a descida sem fim. @param {Mundo} m */
 export function seguir(m) { if (m.fim === 'vitoria') { m.fim = null; m.ultima = false; } }
 
@@ -415,7 +399,7 @@ function passoVitoria(m, dt) {
     for (const e of m.inimigos) if (!e.morto) { e.morto = true; evento(m, 'cai', { x: e.x, y: e.y, ang: 0, quem: e.tipo }); }
     m.avisos = []; m.tiros = []; m.cobras = []; m.pocas = []; m.fogos = m.fogos.filter((/** @type {any} */ f) => !f.mal);
     const antes = h.vida;
-    if (!m.vale.includes('jejum')) h.vida = Math.max(h.vida, Math.min(B.heroi.vida, h.vida + B.chefe.cura));
+    if (!m.vale.includes('jejum')) h.vida = Math.max(h.vida, Math.min(B.heroi.vida, h.vida + (trechoDe(m.sala) ? B.fundo.cura : B.chefe.cura)));
     evento(m, 'venceuAndar', { x: h.x, y: h.y, cura: h.vida - antes });
   }
   h.protecao = Math.max(h.protecao, 0.2);
@@ -482,7 +466,6 @@ export function passo(m, entrada) {
   passoPerigos(m, dt);
   prender(h, h.r);
   passoPoderes(m, dt);
-  passoTroca(m);
   passoBrinde(m, dt);
   passoRival(m, dt);
   if (m.fase !== 'portas') anotar(m, dt);

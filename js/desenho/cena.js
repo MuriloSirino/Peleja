@@ -131,7 +131,7 @@ export function criarCena(canvas) {
       case 'surge': case 'some': soltarLascas(e.x, e.y, 7, -1.57, 150, 2); return 0;
       case 'divide': case 'santoCai': soltarLascas(e.x, e.y, 12, 0, 230, 3.2); por('onda', { x: e.x, y: e.y, r: e.r || 40, mal: true }, 0.35); return 0.04;
       case 'saciRouba': soltarLascas(e.x, e.y, 16, 0, 260, 3.2); por('impacto', { x: e.x, y: e.y - 24 }, 0.22); tremer(6); return 0.09;
-      case 'saciSai': case 'outroSai': soltarLascas(e.x, e.y, 10, 0, 170, 3.2); return 0;
+      case 'saciSai': soltarLascas(e.x, e.y, 10, 0, 170, 3.2); return 0;
       case 'talho': por('facao', { ...e, abre: B.chefe.talho.abertura, mal: true }, 0.24); tremer(4); return 0;
       case 'corte': por('corte', e, 0.3); tremer(e.fonte === 'raspao' ? 2 : 5); return e.fonte === 'cortavento' ? 0.07 : 0.03;
       case 'dor': soltarLascas(e.x, e.y, 12, 0, 260, 3.2); por('dor', e, 0.3); tremer(8); return 0.11;
@@ -145,7 +145,7 @@ export function criarCena(canvas) {
       case 'estouro': por('estouro', { x: e.x, y: e.y, r: e.r || 30, bom: e.polvora }, 0.24); soltarLascas(e.x, e.y, 8, 0, 240, 3.2); return 0;
       case 'sino': case 'clarao': case 'sinoChefe': por('onda', { x: e.x, y: e.y, r: e.r, mal: e.tipo === 'sinoChefe' }, 0.45); tremer(3); return 0.03;
       case 'chapeuVoa': soltarLascas(e.x, e.y, 10, 0, 240, 3.2); por('impacto', { x: e.x, y: e.y - 40 }, 0.2); tremer(4); return 0.07;
-      case 'poder': case 'devolve': case 'troca': case 'venceuAndar': case 'vela': case 'premio': case 'chapeuVolta': por('onda', { x: e.x, y: e.y, r: 52, bom: true }, 0.35); return 0;
+      case 'poder': case 'devolve': case 'venceuAndar': case 'vela': case 'premio': case 'chapeuVolta': por('onda', { x: e.x, y: e.y, r: 52, bom: true }, 0.35); return 0;
       case 'carregou': por('onda', { x: e.x, y: e.y, r: 30, bom: true }, 0.2); return 0;
       case 'roubo': case 'rivalPego': soltarLascas(e.x, e.y, 14, 0, 230, 3.2); por('impacto', { x: e.x, y: e.y - 24 }, 0.2); return 0.05;
       case 'rivalSai': soltarLascas(e.x, e.y, 10, 0, 160, 3.2); return 0;
@@ -240,7 +240,7 @@ export function criarCena(canvas) {
         if (e.est === 'ossos') { carimbar(c, g['ossos' + (e.t < 0.9 && q % 2 ? 1 : 0)], x, y); return; }
         sombra(x, y, 11);
         if (e.est === 'avisa') {
-          const f = 1 - e.t / B.corpo.aviso[m.grau - 1];
+          const f = 1 - e.t / e.prazo;
           if (f < 0.62) { carimbar(c, g.corpo_arma, x + (q % 2 ? 1 : -1), y, dor, v); return; }
           const k = (f - 0.62) / 0.38; // salto
           carimbar(c, g.corpo_pula, x + (e.alvo.x - e.x) * k, y + (e.alvo.y - e.y) * k - Math.sin(k * Math.PI) * 26, dor, v); return;
@@ -336,14 +336,6 @@ export function criarCena(canvas) {
   function rastro(e) {
     for (const p of e.pegadas || []) { const n = p.ang + Math.PI / 2; c.save(); c.translate(p.x + Math.cos(n) * p.lado * 7, p.y + Math.sin(n) * p.lado * 7); c.rotate(p.ang); carimbar(c, g.pegada, 0, 0); c.restore(); }
   }
-  /** Quem espera para trocar de lugar. @param {any} o @param {number} q */
-  function esperando(o, q) {
-    sombra(o.x, o.y + 9, 14);
-    carimbar(c, g[fig(o.heroi) + '_p' + (q >> 2) % 2], o.x, o.y + 9, 1, -1);
-    c.font = '13px "Alfa Slab One", serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineJoin = 'round';
-    for (const [t, k] of /** @type {[string, number][]} */ ([['Jogar com', 0], [HEROIS[o.heroi].nome, 14]])) { c.strokeStyle = P; c.lineWidth = 5; c.strokeText(t, o.x, o.y + 17 + k); c.fillStyle = H; c.fillText(t, o.x, o.y + 17 + k); }
-  }
-
   /** @param {Mundo} m @param {number} q */
   function heroi(m, q) {
     const h = m.heroi, y = h.y + 9;
@@ -516,7 +508,6 @@ export function criarCena(canvas) {
     } }));
     fila.push({ y: h.y + 1, f: () => heroi(m, q) });
     if (m.premio && m.premio.est === 'chao') fila.push({ y: m.premio.y, f: () => { const e = m.premio.t === 0 ? 1 + (q % 4 < 2 ? 0.06 : 0) : 1; carimbar(c, g.premio, m.premio.x, m.premio.y, e); carimbar(c, g[m.premio.tipo === 'coracao' ? 'i_coracao' : 'i_' + m.premio.poder], m.premio.x, m.premio.y + 5, 0.55); } });
-    for (const o of m.outros) fila.push({ y: o.y, f: () => esperando(o, q) });
     for (const v of m.velas) fila.push({ y: v.y, f: () => carimbar(c, g['vela' + (q % 2)], v.x, v.y + 5, Math.min(1, 0.4 + v.t)) });
     for (const o of h.almas) fila.push({ y: o.y, f: () => carimbar(c, g['alma' + ((q >> 1) % 2)], o.x, o.y + 6 - (q % 4 < 2 ? 2 : 0), 1, o.olha) });
     for (const o of m.currais) {
@@ -577,9 +568,8 @@ export function criarCena(canvas) {
   return {
     medir, preparar, pronto, usar, desenhar, evento,
     /** Nome da figura do chapéu solto. @param {string} h */ chapeu: (h) => g[fig(h) + '_chapeu'],
-    /** Quem espera na primeira sala só aparece quando as figuras dele estão gravadas. @param {string} h */
+    /** Adianta as figuras de um herói que pode ser escolhido. @param {string} h */
     async chamar(h) { const n = 'azuld' + h; prontas[n] ||= prepararGravuras(resGravada, 1, 2, h, fatia).then((f) => { feitas[n] = f; }); await prontas[n]; },
-    /** @param {string} h */ chegou(h) { const f = feitas['azuld' + h]; if (f && !g[fig(h) + '_p0']) Object.assign(g, f); return !!f; },
     /** @param {boolean} v a partida está correndo? */ ocupar(v) { ocupado = v; },
     figuras: () => g,
     /** Onde um ponto da arena aparece na tela. @param {number} x @param {number} y */

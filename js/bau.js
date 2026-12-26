@@ -5,12 +5,15 @@ import { B } from './regras/balanco.js';
 import { HEROIS, titulo, LENDAS } from './regras/linhagem.js';
 import { FUSOES, PODERES, resumir } from './regras/poderes.js';
 import { PROEZAS, quantoFoi } from './regras/proezas.js';
+import { PELEJAS } from './regras/fama.js';
 import { PROMESSAS } from './regras/promessas.js';
 import { quadra } from './regras/versos.js';
 import { capa } from './desenho/folheto.js';
 import { rosto, selo } from './desenho/selos.js';
 import { botao, nomeDe, por, versos } from './papel.js';
 import { andarDaCor, carimbar, pincel, tela } from './desenho/tinta.js';
+
+export { rosto };
 
 /** @typedef {import('./regras/linhagem.js').Campeao} Campeao */
 
@@ -119,7 +122,7 @@ export function criarBau({ el, figuras, dados, aoEscolher, aviso }) {
   /** @param {Campeao} c */
   function umFolheto(c) {
     const t = folhetoInteiro(el, c, figuras()), n = c.promessas || 0;
-    const fatos = [c.fundo ? `Desceu até a sala ${c.fundo}.` : '', n ? `Cumpriu ${n} ${n > 1 ? 'Promessas' : 'Promessa'}.` : ''].filter(Boolean).join(' ');
+    const fatos = [c.jeito ? `Peleja ${PELEJAS[c.jeito].nome}.` : '', c.fundo ? `Desceu até a sala ${c.fundo}.` : '', n ? `Cumpriu ${n} ${n > 1 ? 'Promessas' : 'Promessa'}.` : ''].filter(Boolean).join(' ');
     if (fatos) por(t, 'p', fatos, 'pontos');
     rodape(por(t, 'div', '', 'pe'), dados().folhetos.length > 1);
   }

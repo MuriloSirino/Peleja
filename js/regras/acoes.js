@@ -11,6 +11,9 @@ export function evento(m, tipo, dados) {
   m.eventos.push({ tipo, ...dados });
 }
 
+/** Quanto os avisos do chefe demoram a mais neste andar; a fama tira um pouco. @param {Mundo} m */
+export const folgaDe = (m) => Math.max(1, B.chefe.folga[m.grau - 1] - B.fama.pressa * m.fama);
+
 /** @param {Mundo} m @param {string} tipo @param {number} x @param {number} y @param {string} [enc] '' ou o tipo de encanto: fogo, dois, santo @returns {Inimigo} */
 export function novoInimigo(m, tipo, x, y, enc = '') {
   const n = /** @type {any} */ (B)[tipo];
@@ -96,7 +99,7 @@ function derrubar(m, e, ang, fonte) {
   e.fita = false;
   if (e.tipo === 'chefe') {
     e.morto = true;
-    m.pontos += Math.round(B.pontos.chefe * (1 + m.partida.promessas.length * B.promessas.pontos));
+    m.pontos += Math.round(B.pontos.chefe * (1 + m.partida.promessas.length * B.promessas.pontos) * (1 + B.fama.pontos * m.fama));
     evento(m, 'chefeCai', { x: e.x, y: e.y });
     return;
   }
@@ -186,7 +189,7 @@ export function atordoar(m, e, t) {
  * @param {Mundo} m @param {any} a
  */
 export function novoAviso(m, a) {
-  if (m.chefe && a.dono === m.chefe.id) a.t *= B.chefe.folga[m.grau - 1];
+  if (m.chefe && a.dono === m.chefe.id) a.t *= folgaDe(m);
   const v = { id: ++m.proximoId, total: a.t, dano: true, dono: 0, visual: a.forma, ...a };
   m.avisos.push(v);
   evento(m, 'aviso', { x: v.x, y: v.y, fonte: v.fonte, visual: v.visual, t: v.t });

@@ -100,3 +100,10 @@ test('versão 4: o Chapéu volta a ser de todos e ninguém perde o Espinho', () 
   assert.equal(d.proezas.espinho, 1); assert.deepEqual(d.partida.fechados, ['laco']); const f = fechadosDe(d.proezas); assert.ok(!f.includes('chapeu') && !f.includes('espinho'));
   assert.ok(fechadosDe(dadosVazios().proezas).includes('espinho'), 'quem chega agora abre com a proeza');
 });
+test('versão 5: quem já jogava segue na Braba, sem fama; peleja e fama estranhas são consertadas', () => {
+  const { jeito: _a, ...velho } = dadosVazios(), { jeito: _b, fama: _c, ...partida } = novaPartida(4);
+  const { dados } = lerDados({ ...velho, versao: 5, partidas: 9, heroi: 'tiao', partida: { ...partida, sala: 7, vida: 3 } });
+  assert.equal(dados.versao, VERSAO); assert.equal(dados.jeito, 'braba'); assert.equal(dados.heroi, 'tiao'); assert.equal(dados.partida.sala, 7); assert.equal(dados.partida.jeito, 'braba'); assert.equal(dados.partida.fama, 0);
+  const ler = (jeito, fama) => { const p = lerDados({ ...dadosVazios(), jeito, partida: { ...novaPartida(4), jeito, fama } }).dados; return [p.jeito, p.partida.jeito, p.partida.fama]; };
+  assert.deepEqual(ler('__proto__', 3), ['braba', 'braba', 3]); assert.deepEqual(ler('mansa', 50), ['mansa', 'mansa', 0]); assert.deepEqual(ler('assombrada', -4), ['assombrada', 'assombrada', 3]); assert.deepEqual(ler('assombrada', 7), ['assombrada', 'assombrada', 7]);
+});

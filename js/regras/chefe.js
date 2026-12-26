@@ -2,7 +2,7 @@
 // O chefe é um campeão da pessoa: luta com os poderes e os hábitos dela.
 import { B } from './balanco.js';
 import { dist, angulo, ateBorda, prender, limitar } from './conta.js';
-import { evento, novoAviso, novoTiro, novoFogo, novoInimigo, ferirHeroi, raspou } from './acoes.js';
+import { folgaDe, evento, novoAviso, novoTiro, novoFogo, novoInimigo, ferirHeroi, raspou } from './acoes.js';
 import { resumir } from './poderes.js';
 import { fraquezaDe, HEROIS } from './linhagem.js';
 import { prever } from './inimigos.js';
@@ -15,7 +15,7 @@ export function criarChefe(m) {
   const c = B.chefe, camp = m.campeao;
   const { nivel, fusao, soma } = resumir(camp.poderes, camp.fechados);
   const niveis = Object.values(soma).reduce((a, b) => a + b, 0);
-  const vida = Math.min(c.vidaMaxima[m.grau - 1], c.vida[m.grau - 1] + niveis * c.vidaPorNivel) * Math.min(B.fundo.vidaMaxima, 1 + B.fundo.vida * trechoDe(m.sala));
+  const vida = Math.min(c.vidaMaxima[m.grau - 1], (c.vida[m.grau - 1] + niveis * c.vidaPorNivel) * (1 + B.fama.chefe * m.fama)) * Math.min(B.fundo.vidaMaxima, 1 + B.fundo.vida * trechoDe(m.sala));
   const golpes = Object.keys(nivel);
   for (const f in fusao) if (fusao[f]) golpes.push(f);
   const e = {
@@ -321,7 +321,7 @@ export function passoChefe(m, e, dt) {
   if (e.est === 'golpe') {
     const f = e.fase;
     if (f.t > 0) {
-      f.t -= dt / c.folga[m.grau - 1]; // no mesmo passo dos avisos dele
+      f.t -= dt / folgaDe(m); // no mesmo passo dos avisos dele
       if (f.t <= 0 && f.faz) f.faz();
       return;
     }
