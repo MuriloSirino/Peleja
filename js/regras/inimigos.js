@@ -1,8 +1,10 @@
 // @ts-check
-// Os cinco inimigos do Sertão. Cada um pede um jeito diferente de andar.
+// Os inimigos do Sertão e da Mata. Cada um pede um jeito diferente de andar.
 import { B } from './balanco.js';
-import { dist, angulo, ateBorda, prender, limitar } from './conta.js';
-import { evento, novoAviso, novoTiro, novoFogo, ferirHeroi, ferirInimigo, noCampo, raspou, vulneravel } from './acoes.js';
+import { dist, angulo, ateBorda, difAng, prender, limitar } from './conta.js';
+import { devolver, evento, novoAviso, novoTiro, novoFogo, ferirHeroi, ferirInimigo, noCampo, raspou, vulneravel } from './acoes.js';
+
+import { fugir } from './rival.js';
 
 /** @typedef {import('./acoes.js').Mundo} Mundo @typedef {import('./acoes.js').Inimigo} Inimigo */
 
@@ -29,7 +31,7 @@ export function distribuirVez(m) {
   /** @type {Inimigo[]} */
   const fila = [];
   for (const e of m.inimigos) {
-    if (e.tipo === 'chefe') continue;
+    if (e.tipo === 'chefe' || e.tipo === 'caipora') continue;
     if (e.ficha) livres--;
     else if (!e.morto && e.est === 'anda' && e.espera <= 0 && e.tonto <= 0) fila.push(e);
   }
@@ -256,7 +258,179 @@ const PASSOS = {
     else if (d > n.longe || (e.ficha && !noCampo(m, e))) andar(e, a, n.vel, dt);
     e.olha = h.x > e.x ? 1 : -1;
   },
+
+  // ------------------------------------------------------------------ Mata
+  // Invisível. As pegadas vão para um lado e ele surge do outro.
+  curupira(m, e, dt) {
+    const n = B.curupira, h = m.heroi;
+    if (e.est === 'rastro') {
+      e.t -= dt;
+      const feitas = Math.min(n.passos, Math.floor((1 - e.t / n.rastro) * n.passos) + 1);
+      while (e.pegadas.length < feitas) {
+        const k = e.pegadas.length, d = 34 + k * 15;
+        // anda junto com o herói: o rastro sempre começa perto dele
+        const p = { x: h.x + Math.cos(e.ang) * d, y: h.y + Math.sin(e.ang) * d, ang: e.ang, lado: k % 2 ? 1 : -1 };
+        prender(p, 8); e.pegadas.push(p);
+      }
+      if (e.t <= 0) {
+        const p = { x: h.x - Math.cos(e.ang) * n.surge, y: h.y - Math.sin(e.ang) * n.surge };
+        prender(p, e.r + 4);
+        e.x = p.x; e.y = p.y;
+        const q = prever(m, 0.12), a = Math.atan2(q.y - p.y, q.x - p.x);
+        e.olha = Math.cos(a) >= 0 ? 1 : -1;
+        e.est = 'avisa'; e.t = n.aviso;
+        evento(m, 'surge', { x: e.x, y: e.y });
+        novoAviso(m, { forma: 'arco', x: e.x, y: e.y, r: n.raioGolpe, ang: a, abre: n.abre, t: n.aviso, dono: e.id, fonte: 'curupira', visual: 'talho' });
+      }
+      return;
+    }
+    if (e.est === 'avisa') {
+      e.t -= dt;
+      if (e.t <= 0) { e.est = 'fora'; e.t = n.fora; e.ficha = false; evento(m, 'bate', { x: e.x, y: e.y }); }
+      return;
+    }
+    if (e.est === 'fora') {
+      e.t -= dt;
+      if (e.t <= 0) { e.pegadas = []; descansar(e, n.espera); evento(m, 'some', { x: e.x, y: e.y }); }
+      return;
+    }
+    // escondido na mata, acompanha de longe
+    e.lugar += dt * 0.6;
+    const x = h.x + Math.cos(e.lugar) * n.ronda, y = h.y + Math.sin(e.lugar) * n.ronda;
+    if (Math.hypot(x - e.x, y - e.y) > 6) andar(e, Math.atan2(y - e.y, x - e.x), n.vel, dt);
+    if (!e.ficha) return;
+    // escolhe um lado em que tanto o rastro quanto o susto caibam na arena
+    let melhor = -1;
+    for (let i = 0; i < 8; i++) {
+      const a = m.sorte.entre(0, Math.PI * 2);
+      const folga = Math.min(...[1, -1].flatMap((s) => { const px = h.x + Math.cos(a) * n.surge * s, py = h.y + Math.sin(a) * n.surge * s; return [px, py, B.arena.l - px, B.arena.a - py]; }));
+      if (folga > melhor) { melhor = folga; e.ang = a; }
+      if (folga > 20) break;
+    }
+    e.pegadas = [];
+    e.est = 'rastro'; e.t = n.rastro;
+    evento(m, 'rastro', { x: h.x, y: h.y });
+  },
+
+  // Fica atrás da horda. O apito cura, levanta e apressa os outros.
+  caipora(m, e, dt) {
+    const n = B.caipora, h = m.heroi, d = dist(e, h);
+    e.relogio = (e.relogio ?? n.cada * 0.55) - dt;
+    if (e.est === 'apita') {
+      e.t -= dt;
+      if (e.t > 0) return;
+      e.est = 'anda'; e.relogio = n.cada;
+      evento(m, 'apito', { x: e.x, y: e.y, r: n.alcance });
+      for (const o of m.inimigos) {
+        if (o === e || o.morto || o.est === 'nasce' || o.tipo === 'caipora' || dist(o, e) > n.alcance) continue;
+        o.rapido = n.rapido;
+        if (o.est === 'ossos') o.t = Math.min(o.t, 0.25);
+        else o.vida = Math.min(o.vidaTotal, o.vida + n.cura);
+      }
+      return;
+    }
+    const outros = m.inimigos.some((/** @type {Inimigo} */ o) => o !== e && !o.morto && o.tipo !== 'caipora');
+    if (outros && e.relogio <= 0) { e.est = 'apita'; e.t = n.apito; evento(m, 'vaiApitar', { x: e.x, y: e.y }); return; }
+    const a = angulo(e, h);
+    if (d < n.perto) {
+      // recua escorregando pela borda: dá para alcançar
+      let x = -Math.cos(a), y = -Math.sin(a); const f = 60;
+      if (e.x < f) x += 1.2; if (e.x > B.arena.l - f) x -= 1.2; if (e.y < f) y += 1.2; if (e.y > B.arena.a - f) y -= 1.2;
+      andar(e, Math.atan2(y, x), n.vel, dt);
+    } else if (d > n.longe) andar(e, a, n.vel * 0.8, dt);
+    else e.olha = h.x > e.x ? 1 : -1;
+  },
+
+  // Gigante de couro duro. Depois do golpe, a boca da barriga abre.
+  mapinguari(m, e, dt) {
+    const n = B.mapinguari, h = m.heroi, a = angulo(e, h);
+    if (e.est === 'avisa') {
+      e.t -= dt;
+      if (e.t <= 0) { e.est = 'boca'; e.t = n.boca; e.ficha = false; evento(m, 'patada', { x: e.x, y: e.y, ang: e.ang, r: n.raioGolpe }); }
+      return;
+    }
+    if (e.est === 'boca') {
+      e.t -= dt;
+      if (e.t <= 0) descansar(e, n.espera);
+      return;
+    }
+    e.ang += limitar(difAng(a, e.ang), -n.vira * dt, n.vira * dt);
+    e.olha = Math.cos(e.ang) >= 0 ? 1 : -1;
+    const d = dist(e, h);
+    if (e.ficha && d < n.chega && noCampo(m, e) && Math.abs(difAng(a, e.ang)) < 0.6) {
+      e.ang = a; e.est = 'avisa'; e.t = n.aviso;
+      novoAviso(m, { forma: 'arco', x: e.x, y: e.y, r: n.raioGolpe, ang: a, abre: n.abre, t: n.aviso, dono: e.id, fonte: 'mapinguari', visual: 'talho' });
+      return;
+    }
+    if (d > n.chega * 0.7) { e.x += Math.cos(e.ang) * n.vel * dt; e.y += Math.sin(e.ang) * n.vel * dt; e.anda = true; }
+  },
+
+  // Roda, corre em linha e leva um poder. Alcançá-lo devolve.
+  saci(m, e, dt) {
+    const n = B.saci, h = m.heroi;
+    if (e.est === 'foge') {
+      e.t += dt; e.anda = true;
+      const arranca = e.t < n.arranca; // sai de perto num redemoinho antes de provocar
+      fugir(e, h, arranca ? { foge: n.arranque, provoca: 999 } : n, 0, e.t >= n.tempoFuga, dt);
+      if (!arranca && dist(e, h) < n.pegar) { devolver(m, e); e.est = 'ri'; e.t = n.ri; e.tonto = n.tontura; return; }
+      if (e.t >= n.tempoFuga && (e.x < 14 || e.x > B.arena.l - 14)) {
+        // escapou: o poder volta mais fraco, ou não volta
+        const p = e.roubou; e.roubou = null; e.morto = true;
+        if (p && p.nivel > 1) m.mudarPoderes([...m.poderes, { id: p.id, nivel: p.nivel - 1 }]);
+        evento(m, 'saciSai', { x: e.x, y: e.y, id: p && p.id, perdeu: !p || p.nivel < 2 });
+      }
+      return;
+    }
+    if (e.est === 'mira') {
+      e.t -= dt; e.ang = Math.atan2(prever(m, 0.2).y - e.y, prever(m, 0.2).x - e.x); e.olha = Math.cos(e.ang) > 0 ? 1 : -1;
+      if (e.t <= 0) {
+        const f = ateBorda(e.x, e.y, e.ang, e.r), c = Math.min(n.comp, Math.hypot(f.x - e.x, f.y - e.y));
+        e.alvo = { x: e.x + Math.cos(e.ang) * c, y: e.y + Math.sin(e.ang) * c };
+        e.est = 'avisa'; e.t = n.aviso;
+        novoAviso(m, { forma: 'faixa', x: e.x, y: e.y, x2: e.alvo.x, y2: e.alvo.y, larg: n.larg, t: n.aviso, dano: false, dono: e.id, fonte: 'saci', visual: 'linha' });
+      }
+      return;
+    }
+    if (e.est === 'avisa') {
+      e.t -= dt;
+      if (e.t <= 0) { e.est = 'dispara'; e.t = Math.hypot(e.alvo.x - e.x, e.alvo.y - e.y) / n.disparo; e.perto = 999; e.raspou = false; evento(m, 'vento', { x: e.x, y: e.y }); }
+      return;
+    }
+    if (e.est === 'dispara') {
+      e.t -= dt;
+      andar(e, e.ang, n.disparo, dt);
+      const d = dist(e, h);
+      if (d < e.r + h.r && h.protecao <= 0) {
+        e.raspou = true;
+        const temChapeu = h.nivel.chapeu && h.chapeu.est === 'cabeca' && h.chapeu.t <= 0, l = m.poderes;
+        if (temChapeu || l.length < 2) ferirHeroi(m, 'saci', n.aviso, e);
+        else {
+          // leva um poder em vez de um coração
+          const p = m.sorte.um(l);
+          e.roubou = { id: p.id, nivel: p.nivel };
+          m.mudarPoderes(l.filter((/** @type {any} */ q) => q !== p));
+          h.protecao = B.heroi.protecao;
+          m.golpes.push({ fonte: 'saci', avisou: n.aviso, dx: e.x - h.x, dy: e.y - h.y });
+          e.est = 'foge'; e.t = 0; e.ficha = false; e.ang = Math.atan2(e.y - h.y, e.x - h.x);
+          evento(m, 'saciRouba', { x: h.x, y: h.y, id: p.id });
+          return;
+        }
+      }
+      if (d > e.perto && !e.raspou && e.perto < e.r + h.r + B.poderes.raspao.margem) { e.raspou = true; raspou(m, e); }
+      e.perto = Math.min(e.perto, d);
+      if (e.t <= 0) { e.est = 'ri'; e.t = n.ri; e.ficha = false; }
+      return;
+    }
+    if (e.est === 'ri') { e.t -= dt; if (e.t <= 0) descansar(e, n.espera); return; }
+    if (e.ficha && noCampo(m, e) && dist(e, h) > 55) { e.est = 'mira'; e.t = n.mira; return; }
+    e.lugar += dt * 1.1;
+    const x = h.x + Math.cos(e.lugar) * n.ronda, y = h.y + Math.sin(e.lugar) * n.ronda;
+    if (Math.hypot(x - e.x, y - e.y) > 6) andar(e, Math.atan2(y - e.y, x - e.x), n.vel, dt);
+  },
 };
+
+/** Não ocupa espaço no chão. @param {Inimigo} e */
+const semCorpo = (e) => e.tipo === 'carcara' || e.tipo === 'curupira';
 
 /** @param {Mundo} m @param {Inimigo} e @param {number} dt */
 export function passoInimigo(m, e, dt) {
@@ -274,6 +448,10 @@ export function passoInimigo(m, e, dt) {
     if (Math.abs(e.kx) + Math.abs(e.ky) < 4) e.kx = e.ky = 0;
   }
   if (e.tonto > 0) { e.tonto -= dt; prender(e, e.r); return; }
+  // vela segura, apito apressa: muda só o andar, nunca o tempo dos avisos
+  if (e.lento > 0) e.lento -= dt;
+  if (e.rapido > 0) e.rapido -= dt;
+  if (e.est === 'anda') dt *= (e.lento > 0 ? B.poderes.vela.freio : 1) * (e.rapido > 0 ? B.caipora.fator : 1);
   if (e.espera > 0 && e.est === 'anda') e.espera -= dt;
   PASSOS[e.tipo](m, e, dt);
   prender(e, e.r);
@@ -284,10 +462,10 @@ export function separar(m) {
   const l = m.inimigos;
   for (let i = 0; i < l.length; i++) {
     const a = l[i];
-    if (a.est !== 'anda' || a.tipo === 'carcara') continue;
+    if (a.est !== 'anda' || semCorpo(a)) continue;
     for (let j = i + 1; j < l.length; j++) {
       const b = l[j];
-      if (b.est !== 'anda' || b.tipo === 'carcara') continue;
+      if (b.est !== 'anda' || semCorpo(b)) continue;
       const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r + 8;
       const q = dx * dx + dy * dy;
       if (q >= min * min || q === 0) continue;

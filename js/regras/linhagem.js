@@ -2,19 +2,34 @@
 // A linhagem: campeões, lendas, nomes e pontos fracos.
 import { limitar } from './conta.js';
 import { FUSOES, resumir } from './poderes.js';
+import { B } from './balanco.js';
+import { copiar } from './partida.js';
+
+/** Quem desce. "art" e "ela" acertam os textos. @type {Record<string, {nome:string, oficio:string, texto:string, art:string, ela:string, dela:string}>} */
+export const HEROIS = {
+  zefa: { nome: 'Zefa', oficio: 'cangaceira', texto: 'Facão de perto: chegue, corte e saia.', art: 'a', ela: 'ela', dela: 'dela' },
+  damiao: { nome: 'Damião', oficio: 'vaqueiro', texto: 'Laça de longe. Dê a volta e junte todos.', art: 'o', ela: 'ele', dela: 'dele' },
+};
 
 /**
  * @typedef {{dist:number, lado:number, parado:number}} Habitos
  *   dist: distância média da luta; lado: -1 (esquerda) a 1 (direita); parado: 0 a 1
- * @typedef {{nome:string, heroi:string, lenda:boolean, poderes:import('./poderes.js').Poder[], habitos:Habitos, semente:number, numero:number}} Campeao
+ * @typedef {{nome:string, heroi:string, lenda:boolean, poderes:import('./poderes.js').Poder[], habitos:Habitos, semente:number, numero:number,
+ *   marcos:import('./poderes.js').Poder[][]}} Campeao
+ *   marcos: os poderes ao fim de cada andar; "poderes" são os do fim da partida
  */
 
 /** Lendas que ocupam o lugar enquanto não há campeões. @type {Campeao[]} */
 export const LENDAS = [
   {
-    nome: 'Sebastiana Brasa-Viva', heroi: 'zefa', lenda: true, semente: 11, numero: 0,
+    nome: 'Sebastiana Brasa-Viva', heroi: 'zefa', lenda: true, semente: 11, numero: 0, marcos: [],
     poderes: [{ id: 'brasa', nivel: 2 }, { id: 'amolado', nivel: 1 }, { id: 'sino', nivel: 2 }],
     habitos: { dist: 95, lado: 0.7, parado: 0.1 },
+  },
+  {
+    nome: 'Firmino Laço-Verde', heroi: 'damiao', lenda: true, semente: 23, numero: 0, marcos: [],
+    poderes: [{ id: 'laco', nivel: 2 }, { id: 'espinho', nivel: 1 }, { id: 'vela', nivel: 2 }, { id: 'redemoinho', nivel: 2 }],
+    habitos: { dist: 150, lado: -0.2, parado: 0.1 },
   },
 ];
 
@@ -22,6 +37,8 @@ const EPITETOS = /** @type {Record<string, string>} */ ({
   brasa: 'do Rastro Aceso', buscape: 'do Busca-pé', redemoinho: 'do Pé de Vento', raspao: 'do Triz',
   amolado: 'do Facão Ligeiro', chapeu: 'do Chapéu Voador', terco: 'das Contas Bentas', sino: 'da Badalada',
   boitata: 'do Boitatá', cortavento: 'Corta-Vento',
+  balao: 'do Balão Aceso', laco: 'da Volta Fechada', espinho: 'do Mandacaru', vela: 'da Vela Acesa',
+  curral: 'do Curral', procissao: 'da Procissão',
 });
 
 /** Resume as anotações da partida em três hábitos. @param {import('./partida.js').Anotacao} a @returns {Habitos} */
@@ -48,12 +65,13 @@ export function fraquezaDe(h) {
   return melhor;
 }
 
-/** @param {import('./poderes.js').Poder[]} poderes */
-export function epiteto(poderes) {
+/** @param {import('./poderes.js').Poder[]} poderes @param {string} [heroi] */
+export function epiteto(poderes, heroi = 'zefa') {
   const { fusao } = resumir(poderes);
   const f = Object.keys(FUSOES).find((k) => fusao[k]);
   if (f) return EPITETOS[f];
   const p = poderes.slice().sort((a, b) => b.nivel - a.nivel)[0];
+  if (p && p.id === 'amolado' && heroi === 'damiao') return 'do Ferrão Ligeiro';
   return p ? EPITETOS[p.id] : 'de Mão Limpa';
 }
 
@@ -64,16 +82,28 @@ export function epiteto(poderes) {
  */
 export function novoCampeao(p, m, anotacao, numero) {
   return {
-    nome: 'Zefa ' + epiteto(m.poderes), heroi: 'zefa', lenda: false, semente: p.semente, numero,
-    poderes: m.poderes.map((/** @type {any} */ q) => ({ id: q.id, nivel: q.nivel })), habitos: resumirHabitos(anotacao),
+    nome: `${HEROIS[m.heroi.tipo].nome} ${epiteto(m.poderes, m.heroi.tipo)}`, heroi: m.heroi.tipo, lenda: false, marcos: [...p.marcos, copiar(m.poderes)], semente: p.semente, numero,
+    poderes: copiar(m.poderes), habitos: resumirHabitos(anotacao),
   };
 }
 
-/** Na Etapa 1 há um andar só: o chefe é o campeão mais recente. @param {Campeao[]} linhagem do mais antigo ao mais novo */
-export const chefeDaVez = (linhagem) => linhagem[linhagem.length - 1] || LENDAS[0];
+/**
+ * Quem espera no fim do andar: o campeão mais novo no último, os outros logo antes.
+ * Lugares vazios ficam com as lendas. Cada um usa só os poderes que tinha ao vencer aquele andar.
+ * @param {Campeao[]} linhagem do mais antigo ao mais novo @param {number} andar @returns {Campeao}
+ */
+export function chefeDoAndar(linhagem, andar) {
+  const c = linhagem[linhagem.length - 1 - (B.andares - andar)];
+  if (!c) return LENDAS[andar - 1];
+  const marco = c.marcos[Math.min(andar, c.marcos.length) - 1];
+  return { ...c, poderes: marco && marco.length ? marco : c.poderes };
+}
 
 /** O novo entra, os outros descem, o mais antigo se aposenta. @param {Campeao[]} linhagem @param {Campeao} c */
 export const coroar = (linhagem, c) => [...linhagem, c].slice(-3);
 
-/** Título de cordel da luta. @param {Campeao} c */
-export const titulo = (c) => (c.lenda ? `A peleja de Zefa com ${c.nome}` : `A peleja de Zefa com a ${c.nome}`);
+/** Nome com artigo, menos para as lendas. @param {Campeao} c */
+export const comArtigo = (c) => (c.lenda ? c.nome : `${HEROIS[c.heroi].art} ${c.nome}`);
+
+/** Título de cordel da luta. @param {Campeao} c @param {string} [heroi] */
+export const titulo = (c, heroi = 'zefa') => `A peleja de ${HEROIS[heroi].nome} com ${comArtigo(c)}`;

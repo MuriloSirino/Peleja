@@ -1,8 +1,8 @@
 // @ts-check
 // Os poderes nascem do jeito de andar.
 import { B } from './balanco.js';
-import { dist, difAng, distSegmento, ateBorda } from './conta.js';
-import { evento, ferirInimigo, ferirAosPoucos, ferirEmVolta, novoFogo, novoTiro, vulneravel } from './acoes.js';
+import { dist, difAng, distSegmento, ateBorda, area, dentro, prender } from './conta.js';
+import { atordoar, evento, ferirInimigo, ferirAosPoucos, ferirEmVolta, novoFogo, novoTiro, vulneravel } from './acoes.js';
 
 /** @typedef {import('./acoes.js').Mundo} Mundo */
 
@@ -16,11 +16,15 @@ export const PODERES = /** @type {const} */ ({
   chapeu: { nome: 'Chapéu de Couro', familia: 'ferro', texto: 'Segura um golpe e voa longe. Vá buscar.', mais: 'Voa com mais força e volta antes.' },
   terco: { nome: 'Terço', familia: 'reza', texto: 'Contas giram abertas enquanto você anda.', mais: 'Mais contas girando.' },
   sino: { nome: 'Sino', familia: 'reza', texto: 'A cada 8 derrubados, a badalada atordoa.', mais: 'Toca mais vezes e mais longe.' },
+  balao: { nome: 'Balão de São João', familia: 'fogo', texto: 'Andar reto solta um balão que estoura à frente.', mais: 'Solta mais um balão.' },
+  laco: { nome: 'Laço', familia: 'vento', texto: 'Fechar uma volta amarra quem ficou dentro.', mais: 'Amarra por mais tempo e aperta mais.' },
+  espinho: { nome: 'Espinho de Mandacaru', familia: 'ferro', texto: 'Correr e parar de vez faz brotar espinhos.', mais: 'Os espinhos vão mais longe.' },
+  vela: { nome: 'Vela', familia: 'reza', texto: 'Parar um instante acende uma vela que queima e segura.', mais: 'Mais uma vela acesa.' },
 });
 
 export const FAMILIAS = {
   fogo: { nome: 'Fogo', bonus: 'Quem cai vira brasa.' },
-  vento: { nome: 'Vento', bonus: 'O facão empurra longe.' },
+  vento: { nome: 'Vento', bonus: 'Os seus golpes jogam longe.' },
   ferro: { nome: 'Ferro', bonus: 'Todo terceiro golpe dá a volta inteira.' },
   reza: { nome: 'Reza', bonus: 'Levar um golpe atordoa quem está perto.' },
 };
@@ -28,6 +32,8 @@ export const FAMILIAS = {
 export const FUSOES = {
   boitata: { nome: 'Boitatá', de: ['brasa', 'redemoinho'], texto: 'Uma cobra de fogo percorre o seu caminho.' },
   cortavento: { nome: 'Corta-Vento', de: ['raspao', 'amolado'], texto: 'Escapar por um triz corta a tela toda.' },
+  curral: { nome: 'Curral', de: ['laco', 'espinho'], texto: 'A volta fechada vira cerca e fura quem ficou dentro.' },
+  procissao: { nome: 'Procissão', de: ['vela', 'sino'], texto: 'Almas aliadas seguem você e atacam.' },
 };
 
 /** @typedef {{id:string, nivel:number}} Poder */
@@ -69,6 +75,55 @@ function cortar(m, x, y, x2, y2, larg, dano, fonte) {
   }
 }
 
+/** O caminho cruzou com ele mesmo? Quem ficou dentro é amarrado. @param {Mundo} m */
+function fecharVolta(m) {
+  const h = m.heroi, q = B.poderes.laco, i = h.nivel.laco - 1, l = h.trilha, fim = l.length - 1;
+  if (m.tempo < h.esperaLaco) return;
+  for (let k = Math.max(0, h.voltaDe - h.trilhaBase); k <= fim - q.minimo; k++) {
+    if (Math.hypot(l[k].x - h.x, l[k].y - h.y) > q.pega) continue;
+    const volta = l.slice(k).map((/** @type {any} */ p) => ({ x: p.x, y: p.y }));
+    if (area(volta) < q.area) return;
+    h.voltaDe = h.trilhaBase + fim; h.esperaLaco = m.tempo + q.espera;
+    let x = 0, y = 0;
+    for (const p of volta) { x += p.x / volta.length; y += p.y / volta.length; }
+    const presos = new Set();
+    for (const e of m.inimigos.slice()) {
+      if (!vulneravel(e) || !dentro(e, volta)) continue;
+      presos.add(e.id);
+      atordoar(m, e, q.tonto[i]);
+      ferirInimigo(m, e, q.dano[i], { fonte: 'laco', ang: Math.atan2(y - e.y, x - e.x), forca: 170 });
+    }
+    evento(m, 'volta', { x, y, pontos: volta, presos: presos.size });
+    if (h.fusao.curral) m.currais.push({ x, y, pontos: volta, presos, t: B.poderes.curral.dura, total: B.poderes.curral.dura });
+    return;
+  }
+}
+
+/** Almas que seguem o caminho do herói e investem em quem chega perto. @param {Mundo} m @param {number} dt */
+function procissao(m, dt) {
+  const h = m.heroi, q = B.poderes.procissao;
+  if (!h.fusao.procissao) { h.almas.length = 0; return; }
+  while (h.almas.length < q.almas) h.almas.push({ x: h.x, y: h.y, est: 'segue', t: h.almas.length * 0.25, olha: 1, alvo: 0 });
+  h.almas.forEach((/** @type {any} */ a, /** @type {number} */ i) => {
+    a.t -= dt;
+    const l = h.trilha, casa = l[Math.max(0, l.length - 1 - (i + 1) * q.vao)] || h;
+    let alvo = casa, v = 210;
+    if (a.est === 'vai') {
+      const e = m.inimigos.find((/** @type {any} */ o) => o.id === a.alvo);
+      if (!e || !vulneravel(e) || a.t <= 0) { a.est = 'segue'; a.t = q.descanso; } else {
+        alvo = e; v = q.vel;
+        if (dist(a, e) < e.r + 8) { ferirInimigo(m, e, q.dano, { fonte: 'procissao', ang: Math.atan2(e.y - a.y, e.x - a.x), forca: 90 }); a.est = 'segue'; a.t = q.descanso; }
+      }
+    } else if (a.t <= 0) {
+      let d = q.alcance;
+      for (const e of m.inimigos) if (vulneravel(e) && dist(e, h) < d) { d = dist(e, h); a.alvo = e.id; a.est = 'vai'; }
+      a.t = a.est === 'vai' ? 0.8 : 0.15;
+    }
+    const d = dist(a, alvo);
+    if (d > 2) { const p = Math.min(d, v * dt); a.olha = alvo.x > a.x ? 1 : -1; a.x += (alvo.x - a.x) / d * p; a.y += (alvo.y - a.y) / d * p; }
+  });
+}
+
 /** @param {Mundo} m @param {number} dt */
 export function passoPoderes(m, dt) {
   const h = m.heroi, nv = h.nivel, P = B.poderes;
@@ -80,6 +135,7 @@ export function passoPoderes(m, dt) {
     if (!u || Math.hypot(u.x - h.x, u.y - h.y) > 6) {
       h.trilha.push({ x: h.x, y: h.y });
       if (h.trilha.length > 95) { h.trilha.shift(); h.trilhaBase++; }
+      if (nv.laco) fecharVolta(m);
     }
   }
 
@@ -193,6 +249,67 @@ export function passoPoderes(m, dt) {
       }
     }
   }
+
+  // Balão: andar reto por um tempo solta um que cai lá na frente
+  if (nv.balao) {
+    if (!andando || Math.abs(difAng(h.rumo, h.rumoReto)) > P.balao.folga) { h.rumoReto = h.rumo; h.reto = 0; }
+    if (andando) h.reto += dt;
+    if (h.reto >= P.balao.reto) {
+      h.reto = 0;
+      for (let i = 0; i < P.balao.quantos[nv.balao - 1]; i++) {
+        const b = { x: h.x + Math.cos(h.rumo) * (P.balao.longe + i * P.balao.vao), y: h.y + Math.sin(h.rumo) * (P.balao.longe + i * P.balao.vao), deX: h.x, deY: h.y, t: P.balao.cai + i * 0.14, total: P.balao.cai + i * 0.14 };
+        prender(b, 14); m.baloes.push(b);
+      }
+      evento(m, 'balao', { x: h.x, y: h.y });
+    }
+  }
+  for (const b of m.baloes) {
+    b.t -= dt;
+    if (b.t > 0) continue;
+    evento(m, 'estouro', { x: b.x, y: b.y, r: P.balao.raio });
+    ferirEmVolta(m, b.x, b.y, P.balao.raio, P.balao.dano[(nv.balao || 1) - 1], { fonte: 'balao', forca: 170 });
+  }
+  if (m.baloes.length) m.baloes = m.baloes.filter((/** @type {any} */ b) => b.t > 0);
+
+  // Espinho e Vela nascem da parada
+  if (andando) { h.correu = Math.min(9, h.correu + dt); h.parou = 0; h.acendeu = false; } else {
+    if (nv.espinho && h.correu >= P.espinho.corre) {
+      const i = nv.espinho - 1;
+      evento(m, 'espinhos', { x: h.x, y: h.y, r: P.espinho.raio[i] });
+      ferirEmVolta(m, h.x, h.y, P.espinho.raio[i], P.espinho.dano[i], { fonte: 'espinho', forca: 150 });
+    }
+    h.correu = 0;
+    h.parou += dt;
+    if (nv.vela && !h.acendeu && h.parou >= P.vela.para) {
+      h.acendeu = true;
+      m.velas = m.velas.filter((/** @type {any} */ v) => dist(v, h) > 44).slice(-(P.vela.quantas[nv.vela - 1] - 1) || m.velas.length);
+      const t = P.vela.dura[nv.vela - 1];
+      m.velas.push({ x: h.x, y: h.y, t, total: t });
+      evento(m, 'vela', { x: h.x, y: h.y });
+    }
+  }
+  for (const v of m.velas) {
+    v.t -= dt;
+    for (const e of m.inimigos) {
+      if (dist(v, e) > P.vela.raio + e.r * 0.5) continue;
+      e.lento = 0.2;
+      ferirAosPoucos(m, e, P.vela.dano[(nv.vela || 1) - 1], 'vela', P.vela.ritmo);
+    }
+  }
+  if (m.velas.length) m.velas = m.velas.filter((/** @type {any} */ v) => v.t > 0);
+
+  // Curral: ninguém sai da cerca
+  for (const c of m.currais) {
+    c.t -= dt;
+    for (const e of m.inimigos) {
+      if (!c.presos.has(e.id) || !vulneravel(e)) continue;
+      if (!dentro(e, c.pontos)) { const a = Math.atan2(c.y - e.y, c.x - e.x); e.x += Math.cos(a) * 260 * dt; e.y += Math.sin(a) * 260 * dt; }
+      ferirAosPoucos(m, e, P.curral.dano, 'curral', P.curral.ritmo);
+    }
+  }
+  if (m.currais.length) m.currais = m.currais.filter((/** @type {any} */ c) => c.t > 0);
+
+  procissao(m, dt);
 
   // Quem caiu neste passo: Sino e bônus do Fogo
   if (m.mortes.length) {

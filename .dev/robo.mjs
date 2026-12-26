@@ -1,11 +1,11 @@
 // Robôs que jogam sem tela. Servem para ajustar números, não para medir diversão.
 import { B } from '../js/regras/balanco.js';
 import { criarMundo, passo } from '../js/regras/mundo.js';
-import { novaPartida, proximaSala, somarHabitos } from '../js/regras/partida.js';
+import { andarDe, novaPartida, proximaSala, somarHabitos } from '../js/regras/partida.js';
 import { criarSorteio, misturar } from '../js/regras/sorteio.js';
 import { distAviso, vulneravel } from '../js/regras/acoes.js';
 import { distSegmento } from '../js/regras/conta.js';
-import { novoCampeao } from '../js/regras/linhagem.js';
+import { chefeDoAndar, novoCampeao } from '../js/regras/linhagem.js';
 
 /** reacao: s até notar um perigo | atencao: chance de notar | ritmo: s entre decisões | tremor: erro na direção */
 export const NIVEIS = {
@@ -37,14 +37,19 @@ export function criarRobo(nome, semente) {
     // para onde quer ir
     let alvo = null, quer = 48;
     let melhor = 1e9;
+    const longe = h.tipo === 'damiao' ? 96 : 48;
     for (const e of m.inimigos) {
       if (e.morto) continue;
       let d = Math.hypot(e.x - h.x, e.y - h.y);
       if (e.est === 'ossos') { if (d > 90) continue; d -= 30; } else if (!vulneravel(e)) d += 150;
-      if (e.aberto) d -= 400;
-      if (d < melhor) { melhor = d; alvo = e; quer = e.est === 'ossos' ? 0 : !vulneravel(e) ? 100 : e.tipo === 'chefe' && !e.aberto ? 135 : 48; }
+      if (e.aberto || e.est === 'boca') d -= 400;
+      if (e.tipo === 'caipora' && n.caca > 0.6) d -= 45;
+      if (e.enc === 'santo') d -= 55 * n.caca; else if (e.guardado) d += 40;
+      if (e.roubou) d -= 300 * n.rival;
+      if (e.tipo === 'mapinguari' && e.est !== 'boca') d += 60;
+      if (d < melhor) { melhor = d; alvo = e; quer = e.est === 'ossos' ? 0 : !vulneravel(e) ? 100 : e.roubou ? 0 : (e.tipo === 'chefe' && !e.aberto) || (e.tipo === 'mapinguari' && e.est !== 'boca') ? 135 : longe; }
     }
-    if (h.golpeT > 0.25 && quer === 48 && !(alvo && alvo.aberto)) quer = 88;
+    if (h.golpeT > 0.25 && quer === 48 && !(alvo && (alvo.aberto || alvo.est === 'boca'))) quer = 88;
     if (m.brinde) { alvo = m.brinde; quer = 0; }
     if (querRival && m.premio && m.rival) { alvo = m.premio.est === 'chao' ? m.premio : m.rival; quer = 0; }
     if (h.chapeu.est === 'chao') { alvo = h.chapeu; quer = 0; }
@@ -77,12 +82,13 @@ export function criarRobo(nome, semente) {
 }
 
 /** Joga uma partida inteira. */
-export function jogar(nome, semente, campeao, op = {}) {
-  let p = novaPartida(semente, op.estreia);
+export function jogar(nome, semente, linhagem = [], op = {}) {
+  let p = novaPartida(semente, op.estreia, op.heroi);
+  if (op.sala) { p.sala = op.sala; p.poderes = op.poderes; p.vida = op.vida || 5; }
   if (op.proibir) p.primeiro = op.proibir.includes(p.primeiro) ? (op.proibir.includes('sino') ? 'chapeu' : 'sino') : p.primeiro;
-  const r = { sala: 1, venceu: false, tempos: [], golpes: [], poderes: [], primeiro: 0, pegou: 0, fugiu: 0, causa: '', pontos: 0, campeao: null, vidas: [], fusoes: [], travou: false };
+  const r = { sala: 1, venceu: false, tempos: [], golpes: [], poderes: [], primeiro: 0, pegou: 0, fugiu: 0, causa: '', pontos: 0, campeao: null, vidas: [], fusoes: [], travou: false, roubos: 0 };
   for (;;) {
-    const m = criarMundo(p, campeao), robo = criarRobo(nome, misturar(semente, p.sala));
+    const m = criarMundo(p, chefeDoAndar(linhagem, andarDe(p.sala))), robo = criarRobo(nome, misturar(semente, p.sala));
     let luta = 0;
     for (let i = 0; i < 60 * 180 && !m.fim; i++) {
       if (op.proibir && m.fase === 'portas') m.portas = m.portas.filter((q) => !op.proibir.includes(q.id));
@@ -93,6 +99,7 @@ export function jogar(nome, semente, campeao, op = {}) {
         if (e.tipo === 'poder' && !r.primeiro) r.primeiro = m.tempo;
         if (e.tipo === 'rivalPego') r.pegou++;
         if (e.tipo === 'rivalSai') r.fugiu++;
+        if (e.tipo === 'saciRouba') r.roubos++;
       }
       m.eventos.length = 0;
     }

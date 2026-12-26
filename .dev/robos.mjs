@@ -3,12 +3,12 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { LENDAS } from '../js/regras/linhagem.js';
+import { PODERES } from '../js/regras/poderes.js';
 import { NIVEIS, jogar } from './robo.mjs';
 
 if (!isMainThread) {
-  const saida = workerData.map(({ nome, semente, campeao, op }) => {
-    const r = jogar(nome, semente, campeao || LENDAS[0], op);
+  const saida = workerData.map(({ nome, semente, linhagem, op }) => {
+    const r = jogar(nome, semente, linhagem || [], op);
     delete r.onde;
     return r;
   });
@@ -30,35 +30,33 @@ if (!isMainThread) {
     return saida;
   };
   const relato = (rot, rs) => {
-    const chefe = rs.filter((r) => r.sala === 5).length, v = rs.filter((r) => r.venceu).length;
-    const t = [0, 1, 2, 3, 4].map((i) => media(rs.map((r) => r.tempos[i]).filter(Boolean)).toFixed(0)).join('/');
+    const n = (s) => rs.filter((r) => r.sala >= s).length, v = rs.filter((r) => r.venceu).length;
+    const t = Array.from({ length: 10 }, (_, i) => media(rs.map((r) => r.tempos[i]).filter(Boolean)).toFixed(0)).join('/');
     const trav = rs.filter((r) => r.travou).length;
-    console.log(rot.padEnd(22), 'chega', pc(chefe, rs.length), '| vence', pc(v, rs.length), '| do chefe', pc(v, chefe), '| s/sala', t.padEnd(14), '| 1º poder', media(rs.map((r) => r.primeiro).filter(Boolean)).toFixed(1) + 's', '| rival pego', pc(rs.reduce((a, r) => a + r.pegou, 0), rs.reduce((a, r) => a + r.pegou + r.fugiu, 0)), trav ? '| TRAVOU ' + trav : '');
+    console.log(rot.padEnd(22), 'chefe 1', pc(n(5), rs.length), '| Mata', pc(n(6), rs.length), '| chefe 2', pc(n(10), rs.length), '| vence', pc(v, rs.length), `(da Mata ${pc(v, n(6)).trim()})`, '| s/sala', t, '| rival pego', pc(rs.reduce((a, r) => a + r.pegou, 0), rs.reduce((a, r) => a + r.pegou + r.fugiu, 0)), trav ? '| TRAVOU ' + trav : '');
   };
-  const grupo = (nome, base, passo, campeao, op) => Array.from({ length: N }, (_, i) => ({ nome, semente: base + i * passo, campeao: Array.isArray(campeao) ? campeao[i % campeao.length] : campeao, op }));
+  const grupo = (nome, base, passo, linhagem, op) => Array.from({ length: N }, (_, i) => ({ nome, semente: base + i * passo, linhagem: linhagem ? [linhagem[i % linhagem.length], linhagem[(i * 7 + 3) % linhagem.length]] : null, op }));
 
-  const nomes = Object.keys(NIVEIS);
-  const todos = await rodar(nomes.flatMap((n) => grupo(n, 1000, 7919)));
+  const nomes = Object.keys(NIVEIS), herois = ['zefa', 'damiao'];
+  const todos = await rodar(herois.flatMap((heroi) => nomes.flatMap((n) => grupo(n, 1000, 7919, null, { heroi }))));
   let campeoes = [];
-  nomes.forEach((nome, k) => {
-    const rs = todos.slice(k * N, (k + 1) * N);
-    relato(nome, rs);
+  herois.forEach((heroi, j) => nomes.forEach((nome, k) => {
+    const rs = todos.slice((j * nomes.length + k) * N, (j * nomes.length + k + 1) * N);
+    relato(heroi + ' ' + nome, rs);
+    if (nome === 'bom') campeoes.push(...rs.filter((r) => r.campeao).map((r) => r.campeao));
     if (nome !== 'mediano') return;
-    campeoes = rs.filter((r) => r.campeao).map((r) => r.campeao);
-    for (let s = 1; s <= 5; s++) {
+    for (let s = 1; s <= 10; s++) {
       const q = {}, n = rs.filter((r) => r.sala >= s).length;
+      if (n < 8) break;
       for (const r of rs) for (const g of r.golpes) if (g.sala === s) q[g.fonte] = (q[g.fonte] || 0) + 1;
-      console.log(`   sala ${s}: golpes por visita`, Object.entries(q).sort((a, b) => b[1] - a[1]).map(([f, v]) => `${f} ${(v / n).toFixed(2)}`).join(', '), '| perde aqui', pc(rs.filter((r) => r.sala === s && !r.venceu).length, n));
+      console.log(`   sala ${s}: golpes`, Object.entries(q).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([f, v]) => `${f} ${(v / n).toFixed(2)}`).join(', '), '| perde aqui', pc(rs.filter((r) => r.sala === s && !r.venceu).length, n), `(${n})`);
     }
-  });
+  }));
   if (process.argv.includes('--fundo')) {
-    const l = campeoes.length ? campeoes : LENDAS;
-    const ids = ['brasa', 'buscape', 'redemoinho', 'raspao', 'amolado', 'chapeu', 'terco', 'sino'];
-    const f = await rodar([...grupo('mediano', 5e6, 31, l), ...ids.flatMap((id) => grupo('bom', 9e6, 77, null, { proibir: [id] })), ...grupo('bom', 2e6, 13)]);
+    const ids = Object.keys(PODERES);
+    const f = await rodar([...grupo('mediano', 5e6, 31, campeoes), ...ids.flatMap((id) => grupo('bom', 9e6, 77, null, { proibir: [id] }))]);
     console.log('\nContra os próprios campeões:'); relato('mediano x campeões', f.slice(0, N));
     console.log('\nSem cada poder (nenhum pode ser obrigatório):');
     ids.forEach((id, i) => relato('bom sem ' + id, f.slice(N * (i + 1), N * (i + 2))));
-    const chefe = [...todos.slice(3 * N), ...f.slice(-N)].filter((r) => r.sala === 5);
-    relato('bom com fusão', chefe.filter((r) => r.fusoes.length)); relato('bom sem fusão', chefe.filter((r) => !r.fusoes.length));
   }
 }

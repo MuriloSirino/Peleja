@@ -11,16 +11,16 @@ export function evento(m, tipo, dados) {
   m.eventos.push({ tipo, ...dados });
 }
 
-/** @param {Mundo} m @param {string} tipo @param {number} x @param {number} y @param {boolean} [enc] @returns {Inimigo} */
-export function novoInimigo(m, tipo, x, y, enc = false) {
+/** @param {Mundo} m @param {string} tipo @param {number} x @param {number} y @param {string} [enc] '' ou o tipo de encanto: fogo, dois, santo @returns {Inimigo} */
+export function novoInimigo(m, tipo, x, y, enc = '') {
   const n = /** @type {any} */ (B)[tipo];
-  const vida = (n.vida || 10) + (enc ? B.encantado.vidaExtra : 0);
+  const vida = (n.vida || 10) + (enc ? B.encantado.vidaExtra : 0) + (enc === 'santo' ? B.santo.vida : 0);
   const e = {
     id: ++m.proximoId, tipo, x, y, r: n.raio, vida, vidaTotal: vida,
     est: 'nasce', t: B.nascer, espera: m.sorte.entre(0.1, 0.8), tonto: 0, enc, ang: 0, olha: 1,
     kx: 0, ky: 0, ficha: false, levantou: false, lugar: m.sorte.entre(0, Math.PI * 2),
     imune: /** @type {Record<string, number>} */ ({}), morto: false, dor: 0, anda: false,
-    alvo: { x, y },
+    alvo: { x, y }, lento: 0, rapido: 0, guardado: false, mini: false,
   };
   m.inimigos.push(e);
   evento(m, 'nasce', { x, y, quem: tipo });
@@ -32,6 +32,8 @@ export function vulneravel(e) {
   if (e.morto || e.est === 'nasce' || e.est === 'ossos' || e.est === 'entra') return false;
   if (e.tipo === 'carcara') return e.est === 'chao';
   if (e.tipo === 'cascavel') return e.est === 'fora';
+  if (e.tipo === 'saci' && e.est === 'foge') return e.t > B.saci.arranca;
+  if (e.tipo === 'curupira') return e.est === 'fora' || e.est === 'avisa';
   return true;
 }
 
@@ -51,11 +53,24 @@ export function ferirInimigo(m, e, qtd, op = {}) {
     const c = B.chefe;
     qtd = Math.min(qtd, c.danoMaximoPorGolpe) * (e.aberto ? c.brechaDano : c.defesa);
   } else if (e.tipo === 'mula' && e.est === 'tonta') qtd *= B.mula.danoTonta;
+  else if (e.tipo === 'mapinguari') {
+    // couro duro pela frente; a barriga aberta é o ponto fraco
+    const n = B.mapinguari;
+    if (e.est === 'boca') qtd *= n.bocaDano;
+    else if (Math.abs(difAng((op.ang ?? angulo(m.heroi, e)) + Math.PI, e.ang)) < n.leque) {
+      qtd *= n.frente;
+      if ((e.imune.som || 0) < m.tempo) { e.imune.som = m.tempo + 0.3; evento(m, 'couro', { x: e.x + Math.cos(e.ang) * 20, y: e.y + Math.sin(e.ang) * 12 - 24 }); }
+    }
+  }
+  if (e.guardado) {
+    qtd *= B.santo.passa;
+    if ((e.imune.som || 0) < m.tempo) { e.imune.som = m.tempo + 0.3; evento(m, 'couro', { x: e.x, y: e.y - 26 }); }
+  }
   e.vida -= qtd;
   e.dor = 0.16;
   const ang = op.ang ?? angulo(m.heroi, e);
   if (op.forca && e.tipo !== 'chefe' && e.est !== 'dispara') {
-    const peso = e.tipo === 'mula' ? 0.35 : 1;
+    const peso = e.tipo === 'mula' ? 0.35 : e.tipo === 'mapinguari' ? 0.08 : e.tipo === 'caipora' ? 0.6 : 1;
     e.kx = Math.cos(ang) * op.forca * peso;
     e.ky = Math.sin(ang) * op.forca * peso;
   }
@@ -68,6 +83,7 @@ export function ferirInimigo(m, e, qtd, op = {}) {
 function derrubar(m, e, ang) {
   tirarAvisos(m, e.id);
   e.ficha = false;
+  devolver(m, e);
   m.derrubados++;
   m.mortes.push({ x: e.x, y: e.y });
   if (e.tipo === 'chefe') {
@@ -78,6 +94,17 @@ function derrubar(m, e, ang) {
   }
   m.pontos += /** @type {any} */ (B)[e.tipo].pontos + (e.enc ? B.encantado.pontos : 0);
   evento(m, 'cai', { x: e.x, y: e.y, ang, quem: e.tipo, enc: e.enc });
+  if (e.enc === 'santo') { e.morto = true; evento(m, 'santoCai', { x: e.x, y: e.y, r: B.santo.raio }); return; }
+  if (e.enc === 'dois') {
+    e.morto = true;
+    for (const s of [-1, 1]) {
+      const f = novoInimigo(m, e.tipo, e.x + s * 10, e.y);
+      Object.assign(f, { mini: true, levantou: true, est: 'anda', espera: 0.9, r: B.dois.raio, vida: f.vida * B.dois.vida, kx: Math.cos(ang + s * 1.3) * B.dois.salta, ky: Math.sin(ang + s * 1.3) * B.dois.salta });
+      f.vidaTotal = f.vida;
+    }
+    evento(m, 'divide', { x: e.x, y: e.y });
+    return;
+  }
   if (e.enc) {
     e.morto = true;
     novoAviso(m, {
@@ -93,6 +120,15 @@ function derrubar(m, e, ang) {
     return;
   }
   e.morto = true;
+}
+
+/** O saci larga o poder que levava. @param {Mundo} m @param {Inimigo} e */
+export function devolver(m, e) {
+  const p = e.roubou;
+  if (!p) return;
+  e.roubou = null;
+  m.mudarPoderes([...m.poderes.filter((/** @type {any} */ q) => q.id !== p.id), p]);
+  evento(m, 'devolve', { x: e.x, y: e.y, id: p.id });
 }
 
 /** Fere todos em um círculo. @param {Mundo} m @param {number} x @param {number} y @param {number} r @param {number} qtd @param {{fonte?:string, forca?:number, tonto?:number}} [op] */
@@ -119,7 +155,9 @@ export function atordoar(m, e, t) {
   if (e.tipo === 'chefe' || !vulneravel(e) || e.est === 'dispara') return;
   e.tonto = Math.max(e.tonto, t);
   tirarAvisos(m, e.id);
-  if (e.est === 'avisa' || e.est === 'mira') { e.est = 'anda'; e.espera = 0.5; e.ficha = false; }
+  if (e.tipo === 'mapinguari' && e.est === 'avisa') { e.est = 'anda'; e.espera = 0.5; e.ficha = false; }
+  else if (e.tipo === 'curupira') { if (e.est === 'avisa') { e.est = 'fora'; e.t = B.curupira.fora; e.ficha = false; } }
+  else if (e.est === 'avisa' || e.est === 'mira') { e.est = 'anda'; e.espera = 0.5; e.ficha = false; }
 }
 
 /**

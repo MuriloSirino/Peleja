@@ -38,6 +38,21 @@ export function ateBorda(x, y, ang, folga = 0) {
   return { x: x + c * t, y: y + s * t };
 }
 
+/** Área de um laço de pontos. @param {{x:number,y:number}[]} p */
+export function area(p) {
+  let s = 0;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += p[j].x * p[i].y - p[i].x * p[j].y;
+  return Math.abs(s / 2);
+}
+/** O ponto está dentro da volta? @param {{x:number,y:number}} o @param {{x:number,y:number}[]} p */
+export function dentro(o, p) {
+  let d = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    if ((p[i].y > o.y) !== (p[j].y > o.y) && o.x < (p[j].x - p[i].x) * (o.y - p[i].y) / (p[j].y - p[i].y) + p[i].x) d = !d;
+  }
+  return d;
+}
+
 /** Prende um corpo dentro da arena. @param {{x:number,y:number}} o @param {number} r */
 export function prender(o, r) {
   o.x = limitar(o.x, r, B.arena.l - r);

@@ -1,9 +1,10 @@
 // @ts-check
 // O rival: o seu último campeão atravessa a sala, rouba um prêmio e foge.
 import { B } from './balanco.js';
-import { dist, angulo, prender, limitar } from './conta.js';
+import { dist, angulo, difAng, prender, limitar } from './conta.js';
 import { evento } from './acoes.js';
 import { somarPoder } from './poderes.js';
+import { noAndar } from './partida.js';
 
 /** @typedef {import('./acoes.js').Mundo} Mundo */
 
@@ -37,13 +38,36 @@ function ganhar(m, como) {
   m.premio = null;
 }
 
+/**
+ * Foge provocando: mantém distância, mas nunca some de vista.
+ * @param {any} r @param {any} h @param {{foge:number, provoca:number}} n @param {number} lado @param {boolean} indoEmbora @param {number} dt
+ */
+export function fugir(r, h, n, lado, indoEmbora, dt) {
+  let fx = r.x - h.x, fy = r.y - h.y;
+  const d = Math.hypot(fx, fy) || 1, longe = d > n.provoca, chega = longe ? -1 : 1;
+  fx = (fx / d) * chega + lado * (longe ? 0 : 0.35); fy = (fy / d) * chega;
+  if (indoEmbora) {
+    fx = r.x > B.arena.l / 2 ? 1 : -1; fy = 0;
+  } else {
+    const f = 90;
+    if (r.x < f) fx += (f - r.x) / f * 1.6;
+    if (r.x > B.arena.l - f) fx -= (r.x - B.arena.l + f) / f * 1.6;
+    if (r.y < f) fy += (f - r.y) / f * 1.6;
+    if (r.y > B.arena.a - f) fy -= (r.y - B.arena.a + f) / f * 1.6;
+  }
+  r.ang += limitar(difAng(Math.atan2(fy, fx), r.ang), -6 * dt, 6 * dt);
+  const v = n.foge * (indoEmbora ? 1.6 : longe ? 0.8 : 1);
+  r.x += Math.cos(r.ang) * v * dt; r.y += Math.sin(r.ang) * v * dt;
+  if (Math.abs(Math.cos(r.ang)) > 0.2) r.olha = Math.cos(r.ang) > 0 ? 1 : -1;
+}
+
 /** @param {Mundo} m @param {number} dt */
 export function passoRival(m, dt) {
-  if (m.sala > 4) return;
+  if (m.chefe) return;
   const h = m.heroi, n = B.rival;
   if (!m.rival) {
     // só entra depois que a pessoa já tem o primeiro poder
-    if (!m.premioFeito && m.tempo >= n.quando[m.sala - 1] && !m.brinde) { m.premioFeito = true; por(m); }
+    if (!m.premioFeito && m.tempo >= n.quando[noAndar(m.sala) - 1] && !m.brinde) { m.premioFeito = true; por(m); }
     return;
   }
   const r = m.rival;
@@ -67,27 +91,7 @@ export function passoRival(m, dt) {
   }
   // foge do herói, puxando para o lado que a pessoa costumava fugir
   const indoEmbora = r.t >= n.tempoFuga;
-  const lado = (m.campeao.habitos.lado || 0);
-  let fx = r.x - h.x, fy = r.y - h.y;
-  const d = Math.hypot(fx, fy) || 1;
-  // provoca: se você se afasta, ele volta para perto; nunca some de vista
-  const longe = d > n.provoca, chega = longe ? -1 : 1;
-  fx = (fx / d) * chega + lado * (longe ? 0 : 0.35); fy = (fy / d) * chega;
-  if (indoEmbora) {
-    fx = r.x > B.arena.l / 2 ? 1 : -1; fy = 0;
-  } else {
-    const f = 90;
-    if (r.x < f) fx += (f - r.x) / f * 1.6;
-    if (r.x > B.arena.l - f) fx -= (r.x - B.arena.l + f) / f * 1.6;
-    if (r.y < f) fy += (f - r.y) / f * 1.6;
-    if (r.y > B.arena.a - f) fy -= (r.y - B.arena.a + f) / f * 1.6;
-  }
-  const alvo = Math.atan2(fy, fx);
-  const dif = Math.atan2(Math.sin(alvo - r.ang), Math.cos(alvo - r.ang));
-  r.ang += limitar(dif, -6 * dt, 6 * dt);
-  const v = n.foge * (indoEmbora ? 1.6 : longe ? 0.8 : 1);
-  r.x += Math.cos(r.ang) * v * dt; r.y += Math.sin(r.ang) * v * dt;
-  if (Math.abs(Math.cos(r.ang)) > 0.2) r.olha = Math.cos(r.ang) > 0 ? 1 : -1;
+  fugir(r, h, n, m.campeao.habitos.lado || 0, indoEmbora, dt);
   if (m.premio && dist(r, h) < n.pegar) {
     m.pontos += n.pontos;
     ganhar(m, 'pego');
