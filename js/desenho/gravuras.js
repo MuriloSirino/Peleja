@@ -19,13 +19,13 @@ export const MARGEM = 170; // quanto do lado de fora da arena é desenhado
 
 /**
  * Lista de gravuras: nome, tamanho, caixa e desenho.
- * parte 0: não muda de cor e serve em qualquer andar. parte 1: o que é daquele andar ou usa a cor do perigo. parte 2: um herói jogável.
- * @param {number} andar @param {number} parte @param {string} quem herói do campeão daquele andar (parte 1) ou o jogável (parte 2)
+ * parte 0: não muda de cor e serve em qualquer andar. parte 1: o que é daquele andar ou usa a cor do perigo. parte 2: um herói jogável. parte 3: o chefe do andar.
+ * @param {number} andar @param {number} parte @param {string} quem herói do campeão daquele andar (partes 1 e 3) ou o jogável (parte 2)
  */
 function lista(andar, parte, quem) {
   /** @type {Lista} */
   const l = [];
-  if (!parte) comuns(l); else if (parte === 2) jogavel(l, quem); else {
+  if (!parte) comuns(l); else if (parte === 2) jogavel(l, quem); else if (parte === 3) chefe(l, quem); else {
     porCor(l, quem);
     [sertao, mata, noite][andar - 1](l);
   }
@@ -75,6 +75,17 @@ function comuns(l) {
   l.push(['estaca', 1, [-14, -36, 28, 40], (c) => mt.estaca(c, COR.heroi), { contorno: 1.6 }]);
 }
 
+/** O campeão em tamanho de chefe. @param {Lista} l @param {string} quem */
+function chefe(l, quem) {
+  const cm = [-52, -126, 126, 138], faz = DESENHO[quem][1];
+  for (let i = 0; i < 4; i++) l.push(['c_a' + i, TAM.chefe, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, passo: i })]);
+  for (let i = 0; i < 2; i++) {
+    l.push(['c_p' + i, TAM.chefe, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, respira: i })]);
+    l.push(['c_x' + i, TAM.chefe, cm, (c) => { c.rotate(i ? 0.05 : -0.03); faz(c, { cor: COR.tinta, sombra: true, cansada: true }); }]);
+  }
+  for (let i = 0; i < 3; i++) l.push(['c_g' + i, TAM.chefe, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, golpe: i })]);
+}
+
 /** Tudo que leva a cor do perigo. @param {Lista} l @param {string} quem */
 function porCor(l, quem) {
   const cm = [-52, -126, 126, 138];
@@ -82,14 +93,8 @@ function porCor(l, quem) {
   for (let i = 0; i < 4; i++) {
     l.push(['r_a' + i, TAM.rival, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, passo: i })]);
     l.push(['r_s' + i, TAM.rival, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, passo: i, saco: true })]);
-    l.push(['c_a' + i, TAM.chefe, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, passo: i })]);
   }
   l.push(['r_dor', TAM.rival, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, dor: true })]);
-  for (let i = 0; i < 2; i++) {
-    l.push(['c_p' + i, TAM.chefe, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, respira: i })]);
-    l.push(['c_x' + i, TAM.chefe, cm, (c) => { c.rotate(i ? 0.05 : -0.03); faz(c, { cor: COR.tinta, sombra: true, cansada: true }); }]);
-  }
-  for (let i = 0; i < 3; i++) l.push(['c_g' + i, TAM.chefe, cm, (c) => faz(c, { cor: COR.tinta, sombra: true, golpe: i })]);
   for (let i = 0; i < 3; i++) {
     l.push(['chama' + i, 1, [-14, -30, 28, 34], (c) => b.chama(c, 0, 0, 25, i), { contorno: 1.4 }]);
     // o fogo do herói tem a base azul: dá para saber de quem é
@@ -158,6 +163,9 @@ function noite(l) {
   l.push(['luz', 1, [-92, -92, 184, 184], (c) => { for (let i = 0; i < 64; i++) { const a = i * Math.PI / 32, d = B.penada.ve - (i % 4 ? 9 : 16), f = B.penada.ve + (i % 2 ? 2 : 8); talho(c, Math.cos(a) * f, Math.sin(a) * f, Math.cos(a) * d, Math.sin(a) * d, 2, COR.tinta); } }, { contorno: 0 }]);
 }
 
+/** Dá a vez ao navegador sem usar relógio: fora da tela (o próximo jogo do feed), cada setTimeout pode levar 1 segundo. */
+const ceder = () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(undefined); }; c.port2.postMessage(0); });
+
 /**
  * Aos poucos, para não travar a página nem a partida.
  * @param {number} res pixels por ponto da arena @param {number} andar @param {number} parte @param {string} quem @param {()=>number} fatia milissegundos seguidos de trabalho permitidos agora
@@ -172,7 +180,7 @@ export async function prepararGravuras(res, andar, parte, quem, fatia) {
     const s = gravar({ x, y, l, a, res: Math.min(4, res * esc), faz, semente: ++i * 17, contorno: 2 / Math.max(0.8, esc), torto: esc < 0.9 ? 0.66 : 0.85, falhas: esc < 0.8 ? 1 : esc < 0.9 ? 2 : 4, ...op });
     g[nome] = { img: s.img, x: s.x * esc, y: s.y * esc, l: s.l * esc, a: s.a * esc };
     usarCor(antes);
-    if (performance.now() - t > fatia()) { await new Promise((ok) => setTimeout(ok, fatia() < 20 ? 8 : 0)); t = performance.now(); }
+    if (performance.now() - t > fatia()) { await (fatia() < 20 ? new Promise((ok) => setTimeout(ok, 8)) : ceder()); t = performance.now(); }
   }
   return g;
 }

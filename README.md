@@ -13,6 +13,9 @@ node .dev/servidor.mjs
 Abra `http://localhost:8080`. A página imita o Playloop, com botões de pausar, girar, som e falha do save.
 No celular, na mesma rede, use o endereço do computador no lugar de `localhost`.
 
+O `playloop.js` da raiz é de mentira e só serve para abrir o `index.html` fora do Playloop, que usa sempre o verdadeiro.
+Ao criar um arquivo novo em `js/`, ponha-o também na lista `modulepreload` do `index.html`.
+
 ## Testar
 
 ```bash
@@ -27,6 +30,11 @@ node .dev/testes/navegador.mjs
 npx -y -p typescript@5 tsc -p .dev/tsconfig.json
 ```
 
+```bash
+node .dev/testes/abertura.mjs
+```
+
+O último confere se `ready()` sai em até 8 s com internet, aparelho e save ruins; rode sozinho, sem outra carga.
 O primeiro confere regras e save, o segundo abre o jogo no Chromium (precisa do Playwright) e o terceiro confere os tipos.
 
 ## Ajustar o equilíbrio

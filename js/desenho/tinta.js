@@ -68,7 +68,8 @@ export const pincel = (c) => /** @type {CanvasRenderingContext2D} */ (c.getConte
 export function gravar(o) {
   const { res, semente = 1, torto = 1, falhas = true, contorno = 2, corContorno = COR.papel } = o;
   const L = Math.ceil(o.l * res), A = Math.ceil(o.a * res);
-  const liso = tela(L, A), c = pincel(liso);
+  // os pixels são relidos logo abaixo: fora da placa de vídeo isso é bem mais rápido
+  const liso = tela(L, A), c = /** @type {CanvasRenderingContext2D} */ (liso.getContext('2d', { willReadFrequently: true }));
   c.lineCap = 'round'; c.lineJoin = 'round';
   c.setTransform(res, 0, 0, res, -o.x * res, -o.y * res);
   o.faz(c);
@@ -89,9 +90,9 @@ export function gravar(o) {
       P[y * L + x] = v;
     }
   }
-  if (contorno <= 0) { c.setTransform(1, 0, 0, 1, 0, 0); c.putImageData(para, 0, 0); return { img: liso, x: o.x, y: o.y, l: L / res, a: A / res }; }
   // contorno de papel: separa a figura do que estiver atrás
   const figura = tela(L, A); pincel(figura).putImageData(para, 0, 0);
+  if (contorno <= 0) return { img: figura, x: o.x, y: o.y, l: L / res, a: A / res };
   const sombra = tela(L, A), s = pincel(sombra);
   s.drawImage(liso, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = corContorno; s.fillRect(0, 0, L, A);
   const fim = tela(L, A), k = pincel(fim);

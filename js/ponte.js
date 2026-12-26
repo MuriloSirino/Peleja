@@ -11,6 +11,9 @@ export function criarPonte(sdk = /** @type {any} */ (globalThis).Playloop) {
   /** @type {any} */
   let pendente = null;
   let gravando = false, ultimoSave = -1e9;
+  // js/cedo.js já pediu o save enquanto o jogo baixava
+  /** @type {Promise<any>|null} */ let pedido = (sdk && sdk === /** @type {any} */ (globalThis).Playloop && /** @type {any} */ (globalThis).__carga) || null;
+  let tPedido = Date.now();
   // O SDK nunca pode derrubar o jogo.
   const chamar = (/** @type {string} */ nome, /** @type {any[]} */ ...args) => {
     try { return sdk && typeof sdk[nome] === 'function' ? sdk[nome](...args) : undefined; } catch (e) { console.warn('Playloop.' + nome, e); return undefined; }
@@ -68,7 +71,10 @@ export function criarPonte(sdk = /** @type {any} */ (globalThis).Playloop) {
       const fim = Date.now() + prazo;
       if (!sdk || typeof sdk.load !== 'function') return { ok: false };
       for (let i = 0; Date.now() < fim; i++) {
-        try { return { ok: true, dados: await comPrazo(Promise.resolve(sdk.load()), Math.max(50, Math.min(2500, fim - Date.now()))) }; } catch (e) { console.warn('load falhou', e); }
+        // um pedido lento continua valendo por 8 s; só depois disso se faz outro
+        if (!pedido || Date.now() - tPedido > 8000) { tPedido = Date.now(); pedido = Promise.resolve().then(() => sdk.load()); pedido.catch(() => {}); }
+        const este = pedido; este.catch(() => { if (pedido === este) pedido = null; });
+        try { const dados = await comPrazo(este, Math.max(50, Math.min(2500, fim - Date.now()))); pedido = null; return { ok: true, dados }; } catch (e) { console.warn('load falhou', e); }
         await espera(Math.min(1500, 200 * 2 ** i, Math.max(0, fim - Date.now())));
       }
       return { ok: false };

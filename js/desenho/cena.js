@@ -48,11 +48,15 @@ export function criarCena(canvas) {
   const luz = (andar) => (andar === 3 ? 'n' : 'd');
   /** Nomes dos conjuntos de figuras de uma sala. @param {number} andar @param {string} quem @param {string} heroi */
   const nomes = (andar, quem, heroi) => ['comuns' + luz(andar), andar + quem, 'azul' + luz(andar) + heroi];
+  const doChefe = (/** @type {number} */ andar, /** @type {string} */ quem) => 'chefe' + andar + quem;
   /** Conjuntos já gravados. @type {Record<string, Record<string, import('./tinta.js').Carimbo>>} */
   let feitas = {};
 
-  /** Grava o que falta para um andar. @param {number} andar @param {string} quem herói do campeão que espera lá @param {string} heroi quem a pessoa joga */
-  async function preparar(andar, quem, heroi) {
+  /**
+   * Grava o que falta para um andar. O chefe é gravado por último, sem atrasar as outras salas.
+   * @param {number} andar @param {string} quem herói do campeão que espera lá @param {string} heroi quem a pessoa joga @param {boolean} comChefe só termina com o chefe pronto
+   */
+  async function preparar(andar, quem, heroi, comChefe) {
     const res = limitar(esc * dpr, 1, 3);
     if (resGravada && res >= resGravada * 1.3) { prontas = {}; feitas = {}; } // a tela cresceu muito: grava de novo
     if (!Object.keys(prontas).length) resGravada = res;
@@ -60,17 +64,21 @@ export function criarCena(canvas) {
     const fazer = (/** @type {string} */ n, /** @type {number} */ a, /** @type {number} */ parte, /** @type {string} */ q) => (guarda[n] ||= prepararGravuras(r, a, parte, q, fatia).then((f) => { if (guarda === prontas) feitas[n] = f; }));
     const [c0, c1, c2] = nomes(andar, quem, heroi);
     await Promise.all([fazer(c0, base, 0, quem), fazer(c1, andar, 1, quem), fazer(c2, base, 2, heroi)]);
+    const c3 = doChefe(andar, quem), chefe = fazer(c3, andar, 3, quem).then(() => juntarChefe(andar, quem));
+    if (comChefe) await chefe;
   }
-  const pronto = (/** @type {number} */ andar, /** @type {string} */ quem, /** @type {string} */ heroi) => nomes(andar, quem, heroi).every((n) => feitas[n]);
+  /** @param {number} andar @param {string} quem */
+  function juntarChefe(andar, quem) { const n = doChefe(andar, quem); if (feitas[n] && emUso.includes(',' + andar + quem + ',')) Object.assign(g, feitas[n]); }
+  const pronto = (/** @type {number} */ andar, /** @type {string} */ quem, /** @type {string} */ heroi, /** @type {boolean} */ comChefe) => nomes(andar, quem, heroi).every((n) => feitas[n]) && (!comChefe || !!feitas[doChefe(andar, quem)]);
 
   /** Troca o andar em uso: cor do perigo, figuras e chão. Só chame com tudo pronto. @param {number} andar @param {string} quem @param {string} heroi */
   function usar(andar, quem, heroi) {
     const k = nomes(andar, quem, heroi).join();
     usarCor(andar); escuro = andar === 3;
-    if (emUso === k + resGravada) return;
+    if (emUso === k + resGravada) { juntarChefe(andar, quem); return; }
     if (!chao || chaoDe !== andar + '/' + resGravada) { chao = prepararChao(Math.min(2, resGravada * 0.8), [7, 12, 21][andar - 1], andar); chaoDe = andar + '/' + resGravada; }
     if (!emUso.startsWith(nomes(andar, quem, heroi)[0] + ',' + andar)) { // andar novo: solta da memória o que ficou para trás
-      const ficam = [...nomes(andar, quem, heroi), 'comunsd', 'azuld' + heroi]; // o dia da pessoa fica: recomeçar tem de ser rápido
+      const ficam = [...nomes(andar, quem, heroi), doChefe(andar, quem), 'comunsd', 'azuld' + heroi]; // o dia da pessoa fica: recomeçar tem de ser rápido
       for (const n of Object.keys(feitas)) if (!ficam.includes(n)) { delete feitas[n]; delete prontas[n]; }
     }
     const h = tela(8 * 2, 8 * 2), q = pincel(h);
@@ -78,7 +86,7 @@ export function criarCena(canvas) {
     q.beginPath(); for (const d of [-16, 0, 16]) { q.moveTo(d - 2, 18); q.lineTo(d + 18, -2); } q.stroke();
     hachura = /** @type {CanvasPattern} */ (c.createPattern(h, 'repeat'));
     hachura.setTransform(new DOMMatrix().scale(0.5));
-    g = Object.assign({}, ...nomes(andar, quem, heroi).map((n) => feitas[n])); portas = {}; emUso = k + resGravada;
+    g = Object.assign({}, ...nomes(andar, quem, heroi).map((n) => feitas[n])); portas = {}; emUso = k + resGravada; juntarChefe(andar, quem);
   }
   let chaoDe = '', escuro = false;
 
