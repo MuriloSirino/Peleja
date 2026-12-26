@@ -1,6 +1,6 @@
 // Robôs que jogam sem tela. Servem para ajustar números, não para medir diversão.
 import { B } from '../js/regras/balanco.js';
-import { criarMundo, passo } from '../js/regras/mundo.js';
+import { criarMundo, passo, seguir } from '../js/regras/mundo.js';
 import { andarDe, novaPartida, proximaSala, somarHabitos } from '../js/regras/partida.js';
 import { criarSorteio, misturar } from '../js/regras/sorteio.js';
 import { distAviso, vulneravel } from '../js/regras/acoes.js';
@@ -89,10 +89,10 @@ export function criarRobo(nome, semente) {
 
 /** Joga uma partida inteira. */
 export function jogar(nome, semente, linhagem = [], op = {}) {
-  let p = novaPartida(semente, op.estreia, op.heroi);
+  let p = novaPartida(semente, op.estreia, op.heroi, op.fechados, op.promessas);
   if (op.sala) { p.sala = op.sala; p.poderes = op.poderes; p.vida = op.vida || 5; }
   if (op.proibir) p.primeiro = op.proibir.includes(p.primeiro) ? (op.proibir.includes('sino') ? 'chapeu' : 'sino') : p.primeiro;
-  const r = { sala: 1, venceu: false, tempos: [], golpes: [], poderes: [], primeiro: 0, pegou: 0, fugiu: 0, causa: '', pontos: 0, campeao: null, vidas: [], fusoes: [], travou: false, roubos: 0 };
+  const r = { sala: 1, venceu: false, tempos: [], golpes: [], poderes: [], primeiro: 0, pegou: 0, fugiu: 0, causa: '', pontos: 0, campeao: null, feitos: {}, derrubados: 0, vivos: 0, vidas: [], fusoes: [], travou: false, roubos: 0 };
   for (;;) {
     const m = criarMundo(p, chefeDoAndar(linhagem, andarDe(p.sala))), robo = criarRobo(nome, misturar(semente, p.sala));
     let luta = 0;
@@ -101,6 +101,8 @@ export function jogar(nome, semente, linhagem = [], op = {}) {
       if (m.fase === 'portas' && !m.portas.length) { m.escolha = { id: p.poderes[0].id, niveis: 0 }; m.fim = 'porta'; break; }
       passo(m, robo(m));
       if (m.fase !== 'portas') luta = m.tempo;
+      r.vivos = Math.max(r.vivos, m.inimigos.length);
+      if (op.fundo && m.fim === 'vitoria') { r.venceu = true; r.campeao = novoCampeao(p, m, somarHabitos(p.habitos, m.habitos), 1); linhagem = [...linhagem, r.campeao].slice(-3); seguir(m); }
       for (const e of m.eventos) {
         if (e.tipo === 'poder' && !r.primeiro) r.primeiro = m.tempo;
         if (e.tipo === 'rivalPego') r.pegou++;
@@ -110,6 +112,10 @@ export function jogar(nome, semente, linhagem = [], op = {}) {
       m.eventos.length = 0;
     }
     r.sala = p.sala; r.tempos[p.sala - 1] = luta; r.vidas[p.sala - 1] = m.heroi.vida; r.pontos = m.pontos;
+    r.derrubados += m.derrubados;
+    for (const k of ['golpe', 'encantado', 'triz', 'volta', 'sino', 'pegou', 'antes']) r.feitos[k] = Math.max(r.feitos[k] || 0, m.feitos[k]);
+    r.feitos.limpas = Math.max(r.feitos.limpas || 0, p.feitos.limpas + (m.feitos.feridas || m.fim === 'derrota' ? 0 : 1)); r.feitos.sinos = p.feitos.sino + m.feitos.sino;
+    if (m.fim === 'porta' && m.heroi.vida === 1) r.feitos.umCoracao = 1;
     for (const g of m.golpes) r.golpes.push({ ...g, sala: p.sala });
     r.poderes = m.poderes; r.fusoes = Object.keys(m.heroi.fusao).filter((f) => m.heroi.fusao[f]);
     if (!m.fim) { r.travou = true; r.onde = m; return r; }

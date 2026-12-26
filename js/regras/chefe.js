@@ -6,15 +6,16 @@ import { evento, novoAviso, novoTiro, novoFogo, novoInimigo, ferirHeroi, raspou 
 import { resumir } from './poderes.js';
 import { fraquezaDe, HEROIS } from './linhagem.js';
 import { prever } from './inimigos.js';
+import { trechoDe } from './partida.js';
 
 /** @typedef {import('./acoes.js').Mundo} Mundo @typedef {import('./acoes.js').Inimigo} Inimigo */
 
 /** @param {Mundo} m */
 export function criarChefe(m) {
   const c = B.chefe, camp = m.campeao;
-  const { nivel, fusao, soma } = resumir(camp.poderes);
+  const { nivel, fusao, soma } = resumir(camp.poderes, camp.fechados);
   const niveis = Object.values(soma).reduce((a, b) => a + b, 0);
-  const vida = Math.min(c.vidaMaxima[m.andar - 1], c.vida[m.andar - 1] + niveis * c.vidaPorNivel);
+  const vida = Math.min(c.vidaMaxima[m.grau - 1], c.vida[m.grau - 1] + niveis * c.vidaPorNivel) * Math.min(B.fundo.vidaMaxima, 1 + B.fundo.vida * trechoDe(m.sala));
   const golpes = Object.keys(nivel);
   for (const f in fusao) if (fusao[f]) golpes.push(f);
   const e = {
@@ -23,7 +24,7 @@ export function criarChefe(m) {
     ficha: false, imune: {}, morto: false, dor: 0, anda: false, alvo: { x: 0, y: 0 },
     heroi: camp.heroi, basico: HEROIS[camp.heroi].golpe,
     nivel, golpes, fila: /** @type {string[]} */ ([]), saco: /** @type {string[]} */ ([]), aberto: false, golpe: '',
-    fase: /** @type {any} */ (null), fraqueza: fraquezaDe(camp.habitos), chamou: 0, bravo: false, tropecou: false,
+    fase: /** @type {any} */ (null), fraqueza: fraquezaDe(camp.habitos), chamou: 0, bravo: m.vale.includes('ira'), tropecou: false,
     prefere: limitar(camp.habitos.dist, c.distMin, c.distMax), lado: camp.habitos.lado,
   };
   m.inimigos.push(e);
@@ -34,7 +35,7 @@ export function criarChefe(m) {
 
 /** @param {Mundo} m @param {Inimigo} e */
 function montarFila(m, e) {
-  const n = B.chefe.sequencia[m.andar - 1][e.bravo ? 1 : 0];
+  const n = B.chefe.sequencia[m.grau - 1][e.bravo ? 1 : 0];
   e.fila = [e.basico];
   while (e.fila.length < n) {
     if (!e.saco.length) e.saco = m.sorte.embaralhar(e.golpes);
@@ -320,7 +321,7 @@ export function passoChefe(m, e, dt) {
   if (e.est === 'golpe') {
     const f = e.fase;
     if (f.t > 0) {
-      f.t -= dt / c.folga[m.andar - 1]; // no mesmo passo dos avisos dele
+      f.t -= dt / c.folga[m.grau - 1]; // no mesmo passo dos avisos dele
       if (f.t <= 0 && f.faz) f.faz();
       return;
     }

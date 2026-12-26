@@ -17,8 +17,9 @@ export const HEROIS = {
  * @typedef {{dist:number, lado:number, parado:number}} Habitos
  *   dist: distância média da luta; lado: -1 (esquerda) a 1 (direita); parado: 0 a 1
  * @typedef {{nome:string, heroi:string, lenda:boolean, poderes:import('./poderes.js').Poder[], habitos:Habitos, semente:number, numero:number,
- *   marcos:import('./poderes.js').Poder[][]}} Campeao
+ *   marcos:import('./poderes.js').Poder[][], fechados?:string[], titulo?:string, contra?:string, promessas?:number, fundo?:number}} Campeao
  *   marcos: os poderes ao fim de cada andar; "poderes" são os do fim da partida
+ *   fechados: fusões que ainda não existiam para a pessoa. Do folheto: título, herói vencido, quantas promessas, sala mais funda
  */
 
 /** Lendas que ocupam o lugar enquanto não há campeões. @type {Campeao[]} */
@@ -73,9 +74,9 @@ export function fraquezaDe(h) {
   return melhor;
 }
 
-/** @param {import('./poderes.js').Poder[]} poderes @param {string} [heroi] */
-export function epiteto(poderes, heroi = 'zefa') {
-  const { fusao } = resumir(poderes);
+/** @param {import('./poderes.js').Poder[]} poderes @param {string} [heroi] @param {string[]} [fechados] */
+export function epiteto(poderes, heroi = 'zefa', fechados = []) {
+  const { fusao } = resumir(poderes, fechados);
   const f = Object.keys(FUSOES).find((k) => fusao[k]);
   if (f) return EPITETOS[f];
   const p = poderes.slice().sort((a, b) => b.nivel - a.nivel)[0];
@@ -89,8 +90,10 @@ export function epiteto(poderes, heroi = 'zefa') {
  * @returns {Campeao}
  */
 export function novoCampeao(p, m, anotacao, numero) {
+  const nivel = resumir(m.poderes).nivel, faltam = p.fechados.filter((f) => f in FUSOES && FUSOES[/** @type {keyof typeof FUSOES} */ (f)].de.every((d) => nivel[d]));
   return {
-    nome: `${HEROIS[m.heroi.tipo].nome} ${epiteto(m.poderes, m.heroi.tipo)}`, heroi: m.heroi.tipo, lenda: false, marcos: [...p.marcos, copiar(m.poderes)], semente: p.semente, numero,
+    ...(faltam.length ? { fechados: faltam } : {}),
+    nome: `${HEROIS[m.heroi.tipo].nome} ${epiteto(m.poderes, m.heroi.tipo, p.fechados)}`, heroi: m.heroi.tipo, lenda: false, marcos: [...p.marcos, copiar(m.poderes)], semente: p.semente, numero,
     poderes: copiar(m.poderes), habitos: resumirHabitos(anotacao),
   };
 }

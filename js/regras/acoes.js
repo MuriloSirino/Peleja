@@ -14,7 +14,7 @@ export function evento(m, tipo, dados) {
 /** @param {Mundo} m @param {string} tipo @param {number} x @param {number} y @param {string} [enc] '' ou o tipo de encanto: fogo, dois, santo @returns {Inimigo} */
 export function novoInimigo(m, tipo, x, y, enc = '') {
   const n = /** @type {any} */ (B)[tipo];
-  const vida = (n.vida || 10) + (enc ? B.encantado.vidaExtra : 0) + (enc === 'santo' ? B.santo.vida : 0);
+  const vida = ((n.vida || 10) + (enc ? B.encantado.vidaExtra : 0) + (enc === 'santo' ? B.santo.vida : 0)) * m.folego;
   const e = {
     id: ++m.proximoId, tipo, x, y, r: n.raio, vida, vidaTotal: vida,
     est: 'nasce', t: B.nascer, espera: m.sorte.entre(0.1, 0.8), tonto: 0, enc, ang: 0, olha: 1,
@@ -87,11 +87,16 @@ function derrubar(m, e, ang, fonte) {
   e.ficha = false;
   devolver(m, e);
   m.derrubados++;
+  // quantos caem no mesmo instante, pelo mesmo golpe
+  const f = m.feitos, u = f.grupo;
+  if (u.t !== m.tempo || u.fonte !== fonte) { u.t = m.tempo; u.fonte = fonte; u.n = 0; }
+  f.golpe = Math.max(f.golpe, ++u.n);
+  if (fonte === 'encantado') f.encantado = Math.max(f.encantado, u.n);
   m.mortes.push({ x: e.x, y: e.y, fonte, fita: e.fita });
   e.fita = false;
   if (e.tipo === 'chefe') {
     e.morto = true;
-    m.pontos += B.pontos.chefe;
+    m.pontos += Math.round(B.pontos.chefe * (1 + m.partida.promessas.length * B.promessas.pontos));
     evento(m, 'chefeCai', { x: e.x, y: e.y });
     return;
   }
@@ -181,7 +186,7 @@ export function atordoar(m, e, t) {
  * @param {Mundo} m @param {any} a
  */
 export function novoAviso(m, a) {
-  if (m.chefe && a.dono === m.chefe.id) a.t *= B.chefe.folga[m.andar - 1];
+  if (m.chefe && a.dono === m.chefe.id) a.t *= B.chefe.folga[m.grau - 1];
   const v = { id: ++m.proximoId, total: a.t, dano: true, dono: 0, visual: a.forma, ...a };
   m.avisos.push(v);
   evento(m, 'aviso', { x: v.x, y: v.y, fonte: v.fonte, visual: v.visual, t: v.t });
@@ -234,7 +239,7 @@ export function ferirHeroi(m, fonte, avisou, de) {
     ferirEmVolta(m, h.x, h.y, p.raio, p.dano[h.nivel.chapeu - 1], { fonte: 'chapeu', forca: 260 });
     return false;
   }
-  h.vida--;
+  h.vida--; m.feitos.feridas++;
   h.dor = 0.35;
   h.ultimoGolpe = fonte;
   evento(m, 'dor', { x: h.x, y: h.y, fonte });
@@ -248,6 +253,7 @@ export function ferirHeroi(m, fonte, avisou, de) {
 
 /** Um ataque passou rente sem acertar. @param {Mundo} m @param {{x:number,y:number}} de */
 export function raspou(m, de) {
+  m.feitos.triz++;
   m.raspoes.push({ x: de.x, y: de.y });
 }
 

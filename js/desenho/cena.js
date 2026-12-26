@@ -46,39 +46,39 @@ export function criarCena(canvas) {
   const fatia = () => (ocupado ? 5 : 26);
   /** A Noite tem tinta e azul próprios: quase nada serve de um lado para o outro. @param {number} andar */
   const luz = (andar) => (andar === 3 ? 'n' : 'd');
-  /** Nomes dos conjuntos de figuras de uma sala. @param {number} andar @param {string} quem @param {string} heroi */
-  const nomes = (andar, quem, heroi) => ['comuns' + luz(andar), andar + quem, 'azul' + luz(andar) + heroi];
+  /** Nomes dos conjuntos de figuras de uma sala. @param {number} andar @param {string} quem @param {string} heroi @param {string[]} [fora] */
+  const nomes = (andar, quem, heroi, fora = []) => ['comuns' + luz(andar), andar + quem, 'azul' + luz(andar) + heroi, ...(fora.length ? ['fora' + andar + fora.join('+')] : [])];
   const doChefe = (/** @type {number} */ andar, /** @type {string} */ quem) => 'chefe' + andar + quem;
   /** Conjuntos já gravados. @type {Record<string, Record<string, import('./tinta.js').Carimbo>>} */
   let feitas = {};
 
   /**
    * Grava o que falta para um andar. O chefe é gravado por último, sem atrasar as outras salas.
-   * @param {number} andar @param {string} quem herói do campeão que espera lá @param {string} heroi quem a pessoa joga @param {boolean} comChefe só termina com o chefe pronto
+   * @param {number} andar @param {string} quem herói do campeão que espera lá @param {string} heroi quem a pessoa joga @param {boolean} comChefe só termina com o chefe pronto @param {string[]} [fora] quem vem de outros andares
    */
-  async function preparar(andar, quem, heroi, comChefe) {
+  async function preparar(andar, quem, heroi, comChefe, fora = []) {
     const res = limitar(esc * dpr, 1, 3);
     if (resGravada && res >= resGravada * 1.3) { prontas = {}; feitas = {}; } // a tela cresceu muito: grava de novo
     if (!Object.keys(prontas).length) resGravada = res;
     const guarda = prontas, r = resGravada, base = andar === 3 ? 3 : 1;
     const fazer = (/** @type {string} */ n, /** @type {number} */ a, /** @type {number} */ parte, /** @type {string} */ q) => (guarda[n] ||= prepararGravuras(r, a, parte, q, fatia).then((f) => { if (guarda === prontas) feitas[n] = f; }));
-    const [c0, c1, c2] = nomes(andar, quem, heroi);
-    await Promise.all([fazer(c0, base, 0, quem), fazer(c1, andar, 1, quem), fazer(c2, base, 2, heroi)]);
+    const [c0, c1, c2, c4] = nomes(andar, quem, heroi, fora);
+    await Promise.all([c4 && fazer(c4, andar, 4, fora.join('+')), fazer(c0, base, 0, quem), fazer(c1, andar, 1, quem), fazer(c2, base, 2, heroi)]);
     const c3 = doChefe(andar, quem), chefe = fazer(c3, andar, 3, quem).then(() => juntarChefe(andar, quem));
     if (comChefe) await chefe;
   }
   /** @param {number} andar @param {string} quem */
   function juntarChefe(andar, quem) { const n = doChefe(andar, quem); if (feitas[n] && emUso.includes(',' + andar + quem + ',')) Object.assign(g, feitas[n]); }
-  const pronto = (/** @type {number} */ andar, /** @type {string} */ quem, /** @type {string} */ heroi, /** @type {boolean} */ comChefe) => nomes(andar, quem, heroi).every((n) => feitas[n]) && (!comChefe || !!feitas[doChefe(andar, quem)]);
+  const pronto = (/** @type {number} */ andar, /** @type {string} */ quem, /** @type {string} */ heroi, /** @type {boolean} */ comChefe, /** @type {string[]} */ fora = []) => nomes(andar, quem, heroi, fora).every((n) => feitas[n]) && (!comChefe || !!feitas[doChefe(andar, quem)]);
 
-  /** Troca o andar em uso: cor do perigo, figuras e chão. Só chame com tudo pronto. @param {number} andar @param {string} quem @param {string} heroi */
-  function usar(andar, quem, heroi) {
-    const k = nomes(andar, quem, heroi).join();
+  /** Troca o andar em uso: cor do perigo, figuras e chão. Só chame com tudo pronto. @param {number} andar @param {string} quem @param {string} heroi @param {string[]} [fora] */
+  function usar(andar, quem, heroi, fora = []) {
+    const k = nomes(andar, quem, heroi, fora).join();
     usarCor(andar); escuro = andar === 3;
     if (emUso === k + resGravada) { juntarChefe(andar, quem); return; }
     if (!chao || chaoDe !== andar + '/' + resGravada) { chao = prepararChao(Math.min(2, resGravada * 0.8), [7, 12, 21][andar - 1], andar); chaoDe = andar + '/' + resGravada; }
     if (!emUso.startsWith(nomes(andar, quem, heroi)[0] + ',' + andar)) { // andar novo: solta da memória o que ficou para trás
-      const ficam = [...nomes(andar, quem, heroi), doChefe(andar, quem), 'comunsd', 'azuld' + heroi]; // o dia da pessoa fica: recomeçar tem de ser rápido
+      const ficam = [...nomes(andar, quem, heroi, fora), doChefe(andar, quem), 'comunsd', 'azuld' + heroi]; // o dia da pessoa fica: recomeçar tem de ser rápido
       for (const n of Object.keys(feitas)) if (!ficam.includes(n)) { delete feitas[n]; delete prontas[n]; }
     }
     const h = tela(8 * 2, 8 * 2), q = pincel(h);
@@ -86,7 +86,7 @@ export function criarCena(canvas) {
     q.beginPath(); for (const d of [-16, 0, 16]) { q.moveTo(d - 2, 18); q.lineTo(d + 18, -2); } q.stroke();
     hachura = /** @type {CanvasPattern} */ (c.createPattern(h, 'repeat'));
     hachura.setTransform(new DOMMatrix().scale(0.5));
-    g = Object.assign({}, ...nomes(andar, quem, heroi).map((n) => feitas[n])); portas = {}; emUso = k + resGravada; juntarChefe(andar, quem);
+    g = Object.assign({}, ...nomes(andar, quem, heroi, fora).map((n) => feitas[n])); portas = {}; emUso = k + resGravada; juntarChefe(andar, quem);
   }
   let chaoDe = '', escuro = false;
 
@@ -440,7 +440,7 @@ export function criarCena(canvas) {
     carimbar(c, portas[chave], p.x, p.y + 10, nasce < 1 ? 1.25 - nasce * 0.25 : perto && q % 4 < 2 ? 1.04 : 1);
     if (p.nivel > 1) for (let k = 0; k < p.nivel; k++) carimbar(c, g.tontura, p.x + (k - (p.nivel - 1) / 2) * 13, p.y - 50, 0.95);
     c.font = '11.5px "Alfa Slab One", serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineJoin = 'round';
-    const nome = /** @type {any} */ (PODERES)[p.id].nome, ps = nome.split(' ');
+    const nome = p.id === 'coracao' ? 'Um coração' : /** @type {any} */ (PODERES)[p.id].nome, ps = nome.split(' ');
     const ls = ps.length > 1 ? (ps.length === 3 ? [ps[0] + ' ' + ps[1], ps[2]] : ps) : [nome];
     ls.forEach((/** @type {string} */ t, /** @type {number} */ k) => { c.strokeStyle = P; c.lineWidth = 5; c.strokeText(t, p.x, p.y + 17 + k * 13); c.fillStyle = T; c.fillText(t, p.x, p.y + 17 + k * 13); });
     if (p.fusao) { const t = 'Fusão!'; c.font = '12px "Alfa Slab One", serif'; c.fillStyle = V; c.fillRect(p.x - 25, p.y - 9.6, 50, 14.4); c.fillStyle = P; c.fillText(t, p.x, p.y - 8); }

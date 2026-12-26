@@ -19,12 +19,18 @@ export const MARGEM = 170; // quanto do lado de fora da arena é desenhado
 
 /**
  * Lista de gravuras: nome, tamanho, caixa e desenho.
- * parte 0: não muda de cor e serve em qualquer andar. parte 1: o que é daquele andar ou usa a cor do perigo. parte 2: um herói jogável. parte 3: o chefe do andar.
+ * parte 0: não muda de cor e serve em qualquer andar. parte 1: o que é daquele andar ou usa a cor do perigo. parte 2: um herói jogável. parte 3: o chefe do andar. parte 4: quem vem de outro andar ("quem" traz os nomes, juntos por +).
  * @param {number} andar @param {number} parte @param {string} quem herói do campeão daquele andar (partes 1 e 3) ou o jogável (parte 2)
  */
 function lista(andar, parte, quem) {
   /** @type {Lista} */
   const l = [];
+  if (parte === 4) {
+    sertao(l); mata(l); noite(l);
+    // cada um traz também o que larga pelo caminho
+    const traz = quem.split('+').flatMap((t) => [t + '_', ...(({ cabra: ['cabrito_'], cuca: ['poca'], curupira: ['pegada'] })[t] || [])]);
+    return l.filter(([n]) => traz.some((t) => n.startsWith(t)));
+  }
   if (!parte) comuns(l); else if (parte === 2) jogavel(l, quem); else if (parte === 3) chefe(l, quem); else {
     porCor(l, quem);
     [sertao, mata, noite][andar - 1](l);

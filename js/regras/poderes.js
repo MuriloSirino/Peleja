@@ -44,8 +44,8 @@ export const FUSOES = {
 
 /** @typedef {{id:string, nivel:number}} Poder */
 
-/** @param {Poder[]} lista */
-export function resumir(lista) {
+/** @param {Poder[]} lista @param {string[]} [fechados] fusões que esta pessoa ainda não abriu */
+export function resumir(lista, fechados = []) {
   /** @type {Record<string, number>} */
   const nivel = {};
   /** @type {Record<string, number>} */
@@ -59,7 +59,7 @@ export function resumir(lista) {
   /** @type {Record<string, boolean>} */
   const fusao = {};
   for (const f in soma) bonus[f] = soma[f] >= B.familia.quantos;
-  for (const [id, f] of Object.entries(FUSOES)) fusao[id] = f.de.every((d) => nivel[d]);
+  for (const [id, f] of Object.entries(FUSOES)) fusao[id] = !fechados.includes(id) && f.de.every((d) => nivel[d]);
   return { nivel, bonus, fusao, soma };
 }
 
@@ -99,6 +99,7 @@ function fecharVolta(m) {
       atordoar(m, e, q.tonto[i]);
       ferirInimigo(m, e, q.dano[i], { fonte: 'laco', ang: Math.atan2(y - e.y, x - e.x), forca: 170 });
     }
+    m.feitos.volta = Math.max(m.feitos.volta, presos.size);
     evento(m, 'volta', { x, y, pontos: volta, presos: presos.size });
     if (h.fusao.curral) m.currais.push({ x, y, pontos: volta, presos, t: B.poderes.curral.dura, total: B.poderes.curral.dura });
     return;
@@ -422,7 +423,7 @@ export function passoPoderes(m, dt) {
       h.sino += mortes.length;
       const i = nv.sino - 1;
       if (h.sino >= P.sino.cada[i]) {
-        h.sino = 0;
+        h.sino = 0; m.feitos.sino++;
         evento(m, 'sino', { x: h.x, y: h.y, r: P.sino.raio[i] });
         ferirEmVolta(m, h.x, h.y, P.sino.raio[i], P.sino.dano[i], { fonte: 'sino', tonto: P.sino.tonto[i] });
       }

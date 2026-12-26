@@ -1,7 +1,8 @@
 # Peleja
 
 Roguelike de ação com visual de xilogravura de cordel, para o Playloop. Os chefes são os últimos campeões de quem joga.
-Nesta etapa: três andares (o Sertão, a Mata e a Noite), cinco salas em cada, 16 poderes e quatro heróis (Zefa, Damião, Tião e Quitéria).
+Três andares (o Sertão, a Mata e a Noite) com cinco salas cada, 16 poderes, cinco fusões e quatro heróis (Zefa, Damião, Tião e Quitéria).
+Depois do terceiro chefe, a pessoa encerra ou continua na descida sem fim. No baú ficam os folhetos, as 15 proezas (que abrem heróis, poderes e fusões) e as seis Promessas (dificuldades extras).
 HTML, CSS e JavaScript puros, sem build e sem bibliotecas.
 
 ## Rodar
@@ -14,7 +15,7 @@ Abra `http://localhost:8080`. A página imita o Playloop, com botões de pausar,
 No celular, na mesma rede, use o endereço do computador no lugar de `localhost`.
 
 O `playloop.js` da raiz é de mentira e só serve para abrir o `index.html` fora do Playloop, que usa sempre o verdadeiro.
-Ao criar um arquivo novo em `js/`, ponha-o também na lista `modulepreload` do `index.html`.
+Ao criar um arquivo novo em `js/`, ponha-o também na lista `modulepreload` do `index.html`, menos o baú e o que só ele usa: eles chegam depois da abertura.
 
 ## Testar
 
@@ -46,6 +47,7 @@ node .dev/robos.mjs 200
 ```
 
 Referência atual: o robô mediano vence o primeiro chefe em 40–54% das partidas, passa da Mata em 13–25% e vence os três andares em 6–13%; o bom vence em 45–73%; o parado nunca vence o primeiro chefe.
+Com `--quarta`, mostra o resto: começando sem nenhuma proeza, o bom vence em cerca de 60–70%, e com as seis Promessas em cerca de 20%; na descida sem fim ele costuma parar perto da sala 40.
 Com `--fundo`, os robôs jogam também sem cada poder, para mostrar se algum virou obrigatório.
 
 ## Pastas

@@ -123,7 +123,7 @@ const ARMA = { zefa: 'depois do meu facão largo', damiao: 'depois do meu laço 
 /** Quadra do folheto. @param {import('./linhagem.js').Campeao} c @returns {string[]} */
 export function quadra(c) {
   const s = criarSorteio(misturar(c.semente, 808));
-  const { fusao } = resumir(c.poderes);
+  const { fusao } = resumir(c.poderes, c.fechados);
   const f = Object.keys(FUSOES).find((k) => fusao[k]);
   const forte = c.poderes.slice().sort((a, b) => b.nivel - a.nivel)[0];
   const id = f || (forte ? forte.id : 'amolado');

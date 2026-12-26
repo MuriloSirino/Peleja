@@ -16,7 +16,7 @@ function linhas(c, t, l) {
   return r;
 }
 
-/** Capa de 300 x 410. @param {{titulo:string, semente:number, numero:number, heroi:string, rival:string}} f @param {number} res */
+/** Capa de 300 x 410. @param {{titulo:string, semente:number, numero:number, heroi:string, rival:string, promessas?:number}} f @param {number} res */
 export function capa(f, res) {
   const s = criarSorteio(f.semente), antes = andarDaCor;
   usarCor(1); // folheto é sempre papel creme; só a gravura do meio vira noite
@@ -57,6 +57,8 @@ export function capa(f, res) {
       };
       dupla(88, 1, { cor: H, golpe: 1 }, DESENHO[f.heroi][1]); dupla(214, -1, { cor: T, sombra: true, golpe: 0 }, DESENHO[f.rival][1]);
       estrela(c, 151, meio + 16, 21, P, 9, 0.4); estrela(c, 151, meio + 16, 16, T, 9, 0.4); estrela(c, 151, meio + 16, 8, P, 9, 0.4);
+      // uma estrela por Promessa cumprida
+      const n = f.promessas || 0; for (let i = 0; i < n; i++) { const x = 150 + (i - (n - 1) / 2) * 25; estrela(c, x, y0 + 19, 12, T, 5, 0.46); estrela(c, x, y0 + 19, 9, V, 5, 0.46); }
       c.restore(); usarCor(1);
       c.fillStyle = T; c.font = '14px "Alfa Slab One", serif'; c.fillText(`Folheto nº ${f.numero}`, 150, 378);
       for (const x of [62, 238]) estrela(c, x, 373, 7, T);

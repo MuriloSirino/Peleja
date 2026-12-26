@@ -8,7 +8,9 @@ import { passoInimigo, distribuirVez, separar } from './inimigos.js';
 import { passoPoderes, resumir, somarPoder } from './poderes.js';
 import { passoRival } from './rival.js';
 import { criarChefe, passoChefe } from './chefe.js';
-import { andarDe, noAndar, ofertas, ULTIMA } from './partida.js';
+import { andarDe, noAndar, ofertas, trechoDe, ULTIMA } from './partida.js';
+import { MORADORES, valendo, visitas } from './promessas.js';
+import { contagem } from './proezas.js';
 
 /** @typedef {import('./acoes.js').Mundo} Mundo */
 
@@ -22,10 +24,12 @@ export function criarMundo(partida, campeao, outros = []) {
   const { l, a } = B.arena;
   const semente = misturar(partida.semente, partida.sala);
   const chefao = noAndar(partida.sala) === B.salasPorAndar;
+  const trecho = trechoDe(partida.sala), vale = valendo(partida);
   const m = {
-    sala: partida.sala, andar: andarDe(partida.sala), ultima: partida.sala >= ULTIMA, tempo: 0, fase: chefao ? 'chefe' : 'luta', fim: /** @type {null|string} */ (null),
+    // grau: força do chefe; depois da peleja final, todos lutam como na Noite
+    sala: partida.sala, andar: andarDe(partida.sala), grau: trecho ? B.andares : andarDe(partida.sala), vale, folego: 1 + B.fundo.folego * trecho + B.fundo.folegoMais * trecho * trecho, feitos: contagem(), ultima: partida.sala === ULTIMA, tempo: 0, fase: chefao ? 'chefe' : 'luta', fim: /** @type {null|string} */ (null),
     sorte: criarSorteio(semente), sorteRival: criarSorteio(misturar(semente, 77)),
-    campeao, partida, proximoId: 0, atacantes: B.atacantes[partida.sala - 1],
+    campeao, partida, proximoId: 0, atacantes: (trecho ? Math.min(B.fundo.atacantesMaximo, B.fundo.atacantes + B.fundo.maisAtacantes * trecho) : B.atacantes[partida.sala - 1]) + (vale.includes('cerco') ? B.promessas.cerco : 0),
     outros: (partida.sala === 1 ? outros : []).slice(0, 3).map((heroi, i) => ({ heroi, x: l / 2 + B.troca.lugares[i][0], y: a / 2 + B.troca.lugares[i][1], armado: true })),
     heroi: {
       tipo: partida.heroi, x: l / 2, y: chefao ? a * 0.42 : a / 2, vx: 0, vy: 0, r: B.heroi.raio, vida: partida.vida, protecao: 0, dor: 0,
@@ -45,7 +49,7 @@ export function criarMundo(partida, campeao, outros = []) {
     brinde: /** @type {any} */ (null), chefe: /** @type {any} */ (null), portas: /** @type {any[]} */ ([]), tPorta: 0, escolha: /** @type {any} */ (null),
     habitos: { t: 0, dist: 0, n: 0, esq: 0, dir: 0, parado: 0 }, vistos: /** @type {Set<string>} */ (new Set()),
     mudarPoderes(/** @type {any[]} */ lista) {
-      const antes = resumir(m.poderes), agora = resumir(lista);
+      const antes = resumir(m.poderes, partida.fechados), agora = resumir(lista, partida.fechados);
       m.poderes = lista;
       Object.assign(m.heroi, { nivel: agora.nivel, bonus: agora.bonus, fusao: agora.fusao });
       for (const f in agora.fusao) if (agora.fusao[f] && !antes.fusao[f]) evento(m, 'fusao', { id: f });
@@ -53,7 +57,7 @@ export function criarMundo(partida, campeao, outros = []) {
     },
     nascer(/** @type {string} */ tipo, enc = '') { nascer(m, tipo, enc); },
   };
-  const r = resumir(m.poderes);
+  const r = resumir(m.poderes, partida.fechados);
   Object.assign(m.heroi, { nivel: r.nivel, bonus: r.bonus, fusao: r.fusao });
   if (chefao) criarChefe(m);
   else m.ondas = montarOndas(partida);
@@ -76,14 +80,25 @@ export function estreiasDaNoite(semente) {
 
 /** @param {import('./partida.js').Partida} partida */
 export function montarOndas(partida) {
-  const andar = andarDe(partida.sala), ordem = [estreias, estreiasDaMata, estreiasDaNoite][andar - 1](partida.semente);
+  const andar = andarDe(partida.sala), trecho = trechoDe(partida.sala), vale = valendo(partida), n = noAndar(partida.sala);
+  // na descida sem fim, a ordem dos moradores muda a cada andar e as ondas são as da Noite
+  const ordem = trecho ? criarSorteio(misturar(partida.semente, trecho, 4343)).embaralhar(MORADORES[andar - 1]) : [estreias, estreiasDaMata, estreiasDaNoite][andar - 1](partida.semente);
   const s = criarSorteio(misturar(partida.semente, partida.sala, 9));
-  const vez = noAndar(partida.sala) - (andar > 1 ? 1 : 2);
+  const vez = trecho ? n - 1 : n - (andar > 1 ? 1 : 2);
   const novo = ordem[vez];
   const outro = vez > 0 ? s.um(ordem.slice(0, vez)) : novo;
-  return (B.salas[partida.sala - 1] || []).map((/** @type {any} */ o) => ({
-    t: o.t, n: o.n, e: o.e || 0, tipo: o.q === 'novo' ? novo : o.q === 'outro' ? outro : 'corpo',
-  }));
+  const base = B.salas[trecho ? (B.andares - 1) * B.salasPorAndar + n - 1 : partida.sala - 1] || [];
+  const horda = Math.min(B.fundo.hordaMaxima, 1 + B.fundo.horda * trecho), fora = visitas(partida), visita = partida.sala > 1 && fora.length ? fora[n % fora.length] : '';
+  const temOutro = base.some((/** @type {any} */ o) => o.q === 'outro');
+  const fortes = Math.min(B.fundo.fortesMaximo, B.fundo.fortes * trecho), ritmo = 1 - Math.min(B.fundo.pressaMaxima, B.fundo.pressa * trecho);
+  let novos = 0;
+  return base.map((/** @type {any} */ o) => {
+    // quem vem de outro andar toma o lugar do segundo tipo; onde só há um, divide as ondas com ele
+    let tipo = o.q === 'novo' ? novo : o.q === 'outro' ? visita || outro : 'corpo';
+    if (visita && !temOutro && o.q === 'novo' && novos++ === 1) tipo = visita;
+    const corpo = tipo === 'corpo', q = corpo ? Math.round(o.n * horda) : o.n + (o.t ? fortes : 0) + (visita && tipo === visita ? B.promessas.visitas : 0);
+    return { t: o.t * ritmo, n: q, e: Math.min(q, (o.e || 0) + (corpo && vale.includes('encanto') ? B.promessas.encantados : 0)), tipo };
+  });
 }
 
 /** @param {Mundo} m @param {string} tipo @param {string} enc */
@@ -112,8 +127,9 @@ function guardar(m) {
 function passoOndas(m, dt) {
   if (m.fase !== 'luta') return;
   const vivos = m.inimigos.length;
-  const falta = m.ondas[m.onda], encantos = B.encantos[m.sala] || ['fogo'];
+  const falta = m.ondas[m.onda], encantos = (trechoDe(m.sala) ? B.fundo.encantos : B.encantos[m.sala]) || ['fogo'];
   if (falta) {
+    if (vivos >= B.maximoVivos) return;
     // sem ninguém na sala, a próxima onda vem logo
     if (!vivos && m.onda > 0) m.adianta = (m.adianta || 0) + dt * 6;
     if (m.tempo + (m.adianta || 0) >= falta.t) {
@@ -138,8 +154,8 @@ function abrirPortas(m) {
   const cima = h.y - p.afasta > 70;
   const y = cima ? h.y - p.afasta : h.y + p.afasta;
   const cx = limitar(h.x, p.vao + 50, B.arena.l - p.vao - 50);
-  const lista = ofertas(m.partida, m.poderes);
-  m.portas = lista.map((o, i) => ({ ...o, x: cx + (i - 1) * p.vao, y }));
+  const lista = ofertas(m.partida, m.poderes, m.vale.includes('porteira') ? B.promessas.portas : 3);
+  m.portas = lista.map((o, i) => ({ ...o, x: cx + (i - (lista.length - 1) / 2) * p.vao, y }));
   m.tPorta = p.espera;
   evento(m, 'portas', { x: cx, y });
 }
@@ -386,6 +402,9 @@ function passoTroca(m) {
   if (m.brinde || m.poderes.length) { for (const o of m.outros) evento(m, 'outroSai', { x: o.x, y: o.y }); m.outros = []; }
 }
 
+/** Depois da peleja final, segue para a descida sem fim. @param {Mundo} m */
+export function seguir(m) { if (m.fim === 'vitoria') { m.fim = null; m.ultima = false; } }
+
 /** Vencer um chefe do caminho: a sala limpa, corações voltam e as portas abrem. @param {Mundo} m @param {number} dt */
 function passoVitoria(m, dt) {
   if (!m.chefe || !m.chefe.morto || m.fase !== 'chefe') return;
@@ -396,7 +415,7 @@ function passoVitoria(m, dt) {
     for (const e of m.inimigos) if (!e.morto) { e.morto = true; evento(m, 'cai', { x: e.x, y: e.y, ang: 0, quem: e.tipo }); }
     m.avisos = []; m.tiros = []; m.cobras = []; m.pocas = []; m.fogos = m.fogos.filter((/** @type {any} */ f) => !f.mal);
     const antes = h.vida;
-    h.vida = Math.max(h.vida, Math.min(B.heroi.vida, h.vida + B.chefe.cura));
+    if (!m.vale.includes('jejum')) h.vida = Math.max(h.vida, Math.min(B.heroi.vida, h.vida + B.chefe.cura));
     evento(m, 'venceuAndar', { x: h.x, y: h.y, cura: h.vida - antes });
   }
   h.protecao = Math.max(h.protecao, 0.2);

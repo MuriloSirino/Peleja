@@ -1,9 +1,12 @@
-// Uso: node .dev/robos.mjs [partidas por grupo] [--fundo] [--golpes [--bom]] [--heroi=zefa,tiao]
+// Uso: node .dev/robos.mjs [partidas por grupo] [--fundo] [--golpes [--bom]] [--heroi=zefa,tiao] [--quarta]
+// --quarta: só o que a Etapa 4 trouxe (começo com poderes fechados, Promessas e descida sem fim).
 // Divide as partidas entre os núcleos do computador (deixa um livre).
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { PODERES } from '../js/regras/poderes.js';
+import { fechadosDe } from '../js/regras/proezas.js';
+import { PROMESSAS } from '../js/regras/promessas.js';
 import { NIVEIS, jogar } from './robo.mjs';
 
 if (!isMainThread) {
@@ -37,6 +40,20 @@ if (!isMainThread) {
   };
   const grupo = (nome, base, passo, linhagem, op) => Array.from({ length: N }, (_, i) => ({ nome, semente: base + i * passo, linhagem: linhagem ? [linhagem[i % linhagem.length], linhagem[(i * 7 + 3) % linhagem.length]] : null, op }));
 
+  if (process.argv.includes('--quarta')) {
+    const ids = Object.keys(PROMESSAS), gs = [
+      ['mediano no começo', 'mediano', { fechados: fechadosDe({}) }], ['mediano com Chapéu', 'mediano', { fechados: fechadosDe({ chapeu: 1 }) }], ['bom no começo', 'bom', { fechados: fechadosDe({}) }],
+      ...ids.map((id) => ['bom, ' + PROMESSAS[id].nome, 'bom', { promessas: [id] }]), ['bom, as seis', 'bom', { promessas: ids }], ['bom, descida sem fim', 'bom', { fundo: true }], ['mediano, sem fim', 'mediano', { fundo: true }],
+    ];
+    const rs = await rodar(gs.flatMap(([, n, op]) => grupo(n, 4000, 7919, null, op)));
+    gs.forEach(([rot, , op], i) => {
+      const l = rs.slice(i * N, (i + 1) * N);
+      if (!op.fundo) return relato(rot, l);
+      const s = l.filter((r) => r.venceu).map((r) => r.sala).sort((a, b) => a - b), q = (p) => s[Math.floor((s.length - 1) * p)];
+      console.log(rot.padEnd(22), `${s.length} venceram; pararam na sala: metade até ${q(0.5)}, 90% até ${q(0.9)}, máximo ${q(1)}`, l.some((r) => r.travou) ? '| TRAVOU' : '');
+    });
+    process.exit(0);
+  }
   const nomes = Object.keys(NIVEIS), quais = (process.argv.find((a) => a.startsWith('--heroi=')) || '').slice(8), herois = quais ? quais.split(',') : ['zefa', 'damiao', 'tiao', 'quiteria'];
   const todos = await rodar(herois.flatMap((heroi) => nomes.flatMap((n) => grupo(n, 1000, 7919, null, { heroi }))));
   let campeoes = [];

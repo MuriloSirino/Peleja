@@ -50,49 +50,110 @@ h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
 #retomar.on { display: grid; }
 #retomar b { padding: 18px 26px; font-size: 20px; max-width: 80%; text-align: center; }
 
-#fim { position: absolute; inset: 0; display: none; padding: 14px 18px; background: var(--papel) repeating-linear-gradient(1deg, rgba(150, 115, 60, .1) 0 1px, transparent 1px 5px); }
-#fim.on { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(7px, 1.9vh, 18px); text-align: center; animation: chega .3s steps(5) both; }
+.folha { position: absolute; inset: 0; display: none; padding: 14px 18px; background: var(--papel) repeating-linear-gradient(1deg, rgba(150, 115, 60, .1) 0 1px, transparent 1px 5px); }
+.folha.on { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(7px, 1.9vh, 18px); text-align: center; animation: chega .3s steps(5) both; }
 @keyframes chega { from { transform: translateY(100%); } }
-#fim::before { content: ""; position: absolute; inset: 0; border: 9px solid; border-image: repeating-linear-gradient(45deg, var(--tinta) 0 8px, var(--papel) 8px 13px) 9; pointer-events: none; }
-#fim h2 { font-size: clamp(24px, min(8vw, 5.6vh), 40px); line-height: 1.04; text-wrap: balance; max-width: 88%; }
-#fim .falta { font-size: clamp(15px, 2.2vh, 19px); max-width: 32ch; text-wrap: balance; }
-#fim .trilho { display: flex; gap: 4px; align-items: center; }
-#fim .trilho i { width: 13px; height: 13px; flex: none; border-radius: 50%; border: 2.6px solid var(--tinta); }
-#fim .trilho i.foi { background: var(--tinta); }
-#fim .trilho i.aqui { background: var(--perigo); width: 19px; height: 19px; }
-#fim .trilho i.chefe { border-radius: 0; transform: rotate(45deg); margin: 0 2px; }
-#fim .trilho i:nth-child(6), #fim .trilho i:nth-child(11) { margin-left: 7px; }
-#fim .nova { max-width: 32ch; font-size: clamp(15px, 2.1vh, 18px); padding: 6px 12px; color: var(--papel); background: var(--heroi); text-wrap: balance; }
-#fim blockquote { font: 400 clamp(15px, min(4.6vw, 2.7vh), 20px)/1.32 "Alfa Slab One", serif; padding: 8px 16px; border-left: 6px solid var(--perigo); border-right: 6px solid var(--perigo); text-align: center; }
-#fim blockquote cite { display: block; font: 600 14px/1.2 "Zilla Slab", serif; margin-top: 5px; }
-#fim .dica { max-width: 34ch; font-size: clamp(14px, 2vh, 17px); text-wrap: balance; }
-#fim .dica b { font-size: .95em; }
-#fim .pontos { font-size: 15px; }
-#fim .toque { font: 400 17px "Alfa Slab One", serif; background: var(--tinta); color: var(--papel); padding: 11px 22px 13px; clip-path: polygon(0 6%, 50% 0, 99% 5%, 100% 92%, 52% 100%, 1% 94%); opacity: .25; }
-#fim.pode .toque { opacity: 1; animation: bate 1s steps(2) infinite; }
+.folha::before { content: ""; position: absolute; inset: 0; border: 9px solid; border-image: repeating-linear-gradient(45deg, var(--tinta) 0 8px, var(--papel) 8px 13px) 9; pointer-events: none; }
+.folha h2 { font-size: clamp(24px, min(8vw, 5.6vh), 40px); line-height: 1.04; text-wrap: balance; max-width: 88%; }
+.folha .falta { font-size: clamp(15px, 2.2vh, 19px); max-width: 32ch; text-wrap: balance; }
+.folha .trilho { display: flex; gap: 4px; align-items: center; }
+.folha .trilho i { width: 13px; height: 13px; flex: none; border-radius: 50%; border: 2.6px solid var(--tinta); }
+.folha .trilho i.foi { background: var(--tinta); }
+.folha .trilho i.aqui { background: var(--perigo); width: 19px; height: 19px; }
+.folha .trilho i.chefe { border-radius: 0; transform: rotate(45deg); margin: 0 2px; }
+.folha .trilho i:nth-child(6), .folha .trilho i:nth-child(11) { margin-left: 7px; }
+.folha .nova { max-width: 32ch; font-size: clamp(15px, 2.1vh, 18px); padding: 6px 12px; color: var(--papel); background: var(--heroi); text-wrap: balance; }
+.folha blockquote { font: 400 clamp(15px, min(4.6vw, 2.7vh), 20px)/1.32 "Alfa Slab One", serif; padding: 8px 16px; border-left: 6px solid var(--perigo); border-right: 6px solid var(--perigo); text-align: center; }
+.folha blockquote cite { display: block; font: 600 14px/1.2 "Zilla Slab", serif; margin-top: 5px; }
+.folha .dica { max-width: 34ch; font-size: clamp(14px, 2vh, 17px); text-wrap: balance; }
+.folha .dica b { font-size: .95em; }
+.folha .pontos { font-size: 15px; }
+.folha .toque { font: 400 17px "Alfa Slab One", serif; background: var(--tinta); color: var(--papel); padding: 11px 22px 13px; clip-path: polygon(0 6%, 50% 0, 99% 5%, 100% 92%, 52% 100%, 1% 94%); opacity: .25; }
+.folha.pode .toque { opacity: 1; animation: bate 1s steps(2) infinite; }
 @keyframes bate { 50% { transform: scale(1.04); } }
-#fim .retrato { height: min(27vh, 56vw); min-height: 0; flex: 0 1 auto; }
-#fim .capa { width: auto; height: min(50vh, calc((100vw - 140px) * 1.366)); min-height: 0; flex: 0 1 auto; aspect-ratio: 300 / 410; box-shadow: 5px 6px 0 var(--tinta); }
-#fim.folheto .capa { animation: imprime .5s steps(6) .25s both; }
+.folha .retrato { height: min(27vh, 56vw); min-height: 0; flex: 0 1 auto; }
+.folha .capa { width: auto; height: min(50vh, calc((100vw - 140px) * 1.366)); min-height: 0; flex: 0 1 auto; aspect-ratio: 300 / 410; box-shadow: 5px 6px 0 var(--tinta); }
+.folha.folheto .capa { animation: imprime .5s steps(6) .25s both; }
 @keyframes imprime { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 -9px -9px 0); } }
-#fim .texto { display: contents; }
-#fim.folheto h2 { font-size: clamp(18px, min(5.6vw, 3.2vh), 26px); }
-#fim.folheto blockquote { border-color: var(--heroi); }
-#fim .icones { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-#fim .icones canvas { width: 34px; height: 34px; border: 2.5px solid var(--tinta); }
-#fim .icones canvas.fusao { border-color: var(--perigo); }
+.folha .texto { display: contents; }
+.folha.folheto h2 { font-size: clamp(18px, min(5.6vw, 3.2vh), 26px); }
+.folha.folheto blockquote { border-color: var(--heroi); }
+.folha .icones { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.folha .icones canvas { width: 34px; height: 34px; border: 2.5px solid var(--tinta); }
+.folha .icones canvas.fusao { border-color: var(--perigo); }
+/* botões e o baú */
+.botao { font: 400 15px/1 "Alfa Slab One", serif; padding: 12px 16px 13px; color: var(--tinta); background: var(--papel); border: 3px solid var(--tinta); cursor: pointer; pointer-events: auto; white-space: nowrap; }
+.botao.forte { background: var(--tinta); color: var(--papel); }
+.botao.aperta { transform: scale(.94); }
+#abrirBau { position: absolute; right: 13px; bottom: 13px; padding: 12px 18px 13px; display: none; }
+#abrirBau.on { display: block; }
+.folha .rodape { display: flex; gap: 10px; align-items: center; justify-content: center; }
+.folha .rodape .toque { white-space: nowrap; font-size: clamp(13.5px, 4.2vw, 17px); padding: 11px 15px 13px; }
+.folha .rodape .botao { padding: 11px 14px 12px; }
+.folha .rodape .forte { font-size: clamp(14px, 4.4vw, 17px); padding: 13px min(16px, 3.6vw) 14px; }
+@media (max-width: 350px) { .folha .rodape .botao { font-size: 14px; padding: 12px 11px 13px; } }
+#letreiro.proeza { background: var(--heroi); color: var(--papel); }
+.folha .proeza { max-width: 36ch; text-wrap: balance; }
+.folha.parado, .folha.folheto.parado .capa { animation: none; }
+#bau { z-index: 2; }
+#bau.on { animation: none; }
+#bau.lista { justify-content: flex-start; gap: 0; padding: 15px 14px 14px; }
+#bau.lista h2 { font-size: 25px; max-width: calc(100% - 122px); }
+#bau .sub { font-size: 15px; line-height: 1.2; }
+#bau .miolo { flex: 1 1 0; min-height: 0; width: 100%; max-width: 430px; margin: 46px 0 8px; }
+#bau .grade { display: grid; grid-auto-rows: minmax(50px, 58px); align-content: start; gap: 0 18px; }
+#bau .linha { display: flex; align-items: center; gap: 9px; padding: 0 5px; text-align: left; position: relative; border: 0; border-bottom: 2px solid var(--tinta); white-space: normal; background: none; font: inherit; line-height: 1.12; }
+#bau .linha > div { flex: 1; min-width: 0; }
+#bau .linha b { display: block; font-size: 14px; line-height: 1.15; }
+#bau .linha span { display: block; font-size: 13.5px; }
+#bau .linha b em { font: 600 13px/1.15 "Zilla Slab", serif; color: var(--aviso); float: right; }
+#bau .linha .icone { width: 38px; height: 39.7px; flex: none; }
+#bau .linha:not(.feita):not(.promessa) .icone { opacity: .45; }
+#bau .linha.feita { background: var(--tinta); color: var(--papel); border-bottom-color: var(--papel); }
+#bau .linha.feita em { color: var(--papel); }
+#bau .linha.feita .icone, #bau .linha.sim .icone { background: var(--papel); }
+#bau .promessa i { width: 24px; height: 24px; flex: none; border: 3px solid var(--tinta); background: var(--papel); }
+#bau .promessa.sim { background: var(--tinta); color: var(--papel); border-bottom-color: var(--papel); }
+#bau .promessa.sim i { background: var(--perigo); box-shadow: inset 0 0 0 3px var(--papel); border-color: var(--papel); }
+#bau .nota { font-size: 14px; line-height: 1.2; margin-bottom: 8px; text-wrap: balance; max-width: 40ch; }
+#bau .corda { display: flex; flex-direction: column; justify-content: space-evenly; }
+#bau .fio { display: flex; justify-content: center; gap: 14px; position: relative; padding-top: 9px; }
+#bau .fio::before { content: ""; position: absolute; left: -14px; right: -14px; top: 0; height: 14px; border: solid var(--tinta); border-width: 0 0 3px; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+#bau .preso, #bau .vaga { padding: 0; border: 0; position: relative; background: none; transform: rotate(-1.4deg); }
+#bau .preso:nth-child(even) { transform: rotate(1.6deg); }
+#bau .preso.aperta { transform: scale(.95); }
+#bau .preso::before, #bau .vaga::before { content: ""; position: absolute; left: 50%; top: -7px; width: 9px; height: 21px; margin-left: -5px; background: var(--perigo); border: 2px solid var(--tinta); z-index: 1; }
+#bau .preso .capa { width: 100%; height: 100%; display: block; animation: none; box-shadow: 3px 4px 0 var(--tinta); }
+#bau .vaga { width: 96px; height: 131px; border: 3px dashed var(--tinta); display: grid; place-items: center; }
+#bau .vazio { font-size: 17px; max-width: 30ch; margin: 0 auto; text-wrap: balance; }
+#bau.lista .pe { min-height: 95px; }
+#bau .pe { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+#bau .abas { display: flex; }
+#bau .abas .botao { font-size: 13.5px; padding: 9px 9px 10px; margin-left: -3px; }
+#bau .abas .esta { background: var(--tinta); color: var(--papel); }
+#bau .volta { display: flex; gap: 10px; align-items: center; position: relative; }
+#bau .volta small { position: absolute; left: calc(100% + 10px); white-space: nowrap; font-size: 14px; }
+#bau .seta { font-size: 29px; line-height: .8; padding: 5px 17px 10px; }
 @media (max-height: 520px) and (orientation: portrait) {
   #letreiro.peleja { top: auto; bottom: 60px; padding: 8px 18px 10px; }
   #letreiro.peleja b { font-size: 18px; }
-  #fim .retrato { height: 21vh; } #fim .capa { height: 38vh; } #fim .icones canvas { width: 26px; height: 26px; } #fim blockquote { padding: 2px 10px; } #fim .pontos { display: none; } #fim .toque { padding: 7px 18px 9px; font-size: 15px; }
+  .folha .proeza { display: none; }
+  .folha .retrato { height: 21vh; } .folha .capa { height: 38vh; } .folha .icones canvas { width: 26px; height: 26px; } .folha blockquote { padding: 2px 10px; } .folha .pontos { display: none; } .folha .toque { padding: 7px 18px 9px; font-size: 15px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  #fim.on { padding: 12px 74px; }
-  #fim .retrato { position: absolute; left: 4%; bottom: 8%; height: 46vh; } #fim h2 { font-size: 24px; } #fim blockquote { font-size: 15px; padding: 2px 12px; } #fim .toque { padding: 7px 18px 9px; font-size: 15px; }
-  #fim.folheto { flex-direction: row; gap: 26px; }
-  #fim.folheto .capa { height: 84vh; }
-  #fim.folheto .texto { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 370px; }
-  #fim.folheto h2 { font-size: 20px; } #fim.folheto blockquote { font-size: 14px; line-height: 1.25; } #fim .icones { gap: 4px; } #fim .icones canvas { width: 27px; height: 27px; } #fim.folheto .pontos { font-size: 13px; line-height: 1.2; }
+  .folha.on { padding: 12px 74px; }
+  .folha .retrato { position: absolute; left: 4%; bottom: 8%; height: 46vh; } .folha h2 { font-size: 24px; } .folha blockquote { font-size: 15px; padding: 2px 12px; } .folha .toque { padding: 7px 18px 9px; font-size: 15px; }
+  .folha.folheto { flex-direction: row; gap: 26px; }
+  .folha.folheto .capa { height: 84vh; }
+  .folha.folheto .texto { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 370px; }
+  .folha.folheto h2 { font-size: 20px; } .folha.folheto blockquote { font-size: 14px; line-height: 1.25; } .folha .icones { gap: 4px; } .folha .icones canvas { width: 27px; height: 27px; } .folha.folheto .pontos { font-size: 13px; line-height: 1.2; }
+  #bau.lista { padding: 13px 74px 12px; }
+  #bau.lista h2 { font-size: 21px; } #bau.lista .sub { font-size: 14px; }
+  #bau .miolo { max-width: none; margin: 4px 0 6px; }
+  #bau.lista .pe { min-height: 44px; flex-direction: row; gap: 14px; }
+  #bau .preso .capa { height: 100%; }
+  #bau .nota { margin-bottom: 4px; max-width: none; }
+  .botao { padding: 9px 14px 10px; font-size: 14px; } .folha .rodape .forte { font-size: 15px; padding: 9px 14px 10px; }
   #abertura h1 { top: 26px; font-size: 66px; }
   #letreiro.peleja { top: auto; bottom: 14px; max-width: 440px; padding: 10px 24px 12px; }
   #letreiro.peleja b { font-size: 21px; }
@@ -102,6 +163,6 @@ h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
 @media (prefers-reduced-motion: reduce) {
   #folha.vira { animation: some .25s linear forwards; }
   @keyframes some { to { opacity: 0; } }
-  #letreiro.on, #fim.on, #fim.pode .toque, #abertura .dedo { animation: none; }
-  #fim.folheto .capa { animation: none; }
+  #letreiro.on, .folha.on, .folha.pode .toque, #abertura .dedo { animation: none; }
+  .folha.folheto .capa { animation: none; }
 }

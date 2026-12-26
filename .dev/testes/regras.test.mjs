@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { B } from '../../js/regras/balanco.js';
-import { criarMundo, passo, estreias, estreiasDaMata, estreiasDaNoite, montarOndas } from '../../js/regras/mundo.js';
-import { novaPartida, ofertas, proximaSala } from '../../js/regras/partida.js';
+import { criarMundo, passo, seguir, estreias, estreiasDaMata, estreiasDaNoite, montarOndas } from '../../js/regras/mundo.js';
+import { andarDe, novaPartida, ofertas, proximaSala, trechoDe } from '../../js/regras/partida.js';
+import { conferir, fechadosDe, PROEZAS } from '../../js/regras/proezas.js';
+import { estreiaDoTrecho, MORADORES, PROMESSAS, valendo, visitas } from '../../js/regras/promessas.js';
 import { LENDAS, fraquezaDe, coroar, chefeDoAndar, comArtigo, HEROIS, resumirHabitos, novoCampeao, titulo } from '../../js/regras/linhagem.js';
 import { novoInimigo, ferirInimigo, novoAviso, novoTiro, distAviso, ferirHeroi } from '../../js/regras/acoes.js';
 import { FUSOES, PODERES, somarPoder, resumir } from '../../js/regras/poderes.js';
@@ -346,4 +348,59 @@ test('justo também na Mata e na Noite, com muitos poderes', () => {
 });
 test('ficar parado sempre perde, com qualquer herói', () => {
   for (let s = 0; s < 160; s++) { const r = jogar('parado', s, [], { heroi: Object.keys(HEROIS)[s % 4] }); assert.ok(!r.venceu && !r.travou); }
+});
+
+// ---- Etapa 4
+const nada = (mais = {}) => ({ proezas: {}, derrubados: 0, ...mais });
+test('o que está fechado não aparece nas portas, não é o primeiro poder e não funde', () => {
+  const f = fechadosDe({}); assert.equal(f.length, 12);
+  for (let s = 0; s < 300; s++) { const p = { ...novaPartida(s, false, 'zefa', f), sala: 2 + s % 13 }; assert.ok(!f.includes(p.primeiro)); for (const o of ofertas(p, [{ id: 'vela', nivel: 1 }])) { assert.ok(!f.includes(o.id)); assert.notEqual(o.fusao, 'procissao'); } }
+  const l = [{ id: 'laco', nivel: 1 }, { id: 'espinho', nivel: 1 }]; assert.ok(resumir(l).fusao.curral); assert.ok(!resumir(l, ['curral']).fusao.curral);
+  for (const fam of ['fogo', 'vento', 'ferro', 'reza']) assert.equal(Object.entries(PODERES).filter(([id, p]) => p.familia === fam && !f.includes(id)).length, 2, 'cada família começa com dois');
+});
+test('toda proeza abre algo que existe, e nenhuma mexe em vida ou dano', () => {
+  for (const id of Object.keys(PROEZAS)) assert.ok(id in HEROIS || id in PODERES || id in FUSOES, id);
+  const a = criarMundo(novaPartida(5), LENDAS[0]).heroi, b = criarMundo(novaPartida(5, false, 'zefa', fechadosDe({})), LENDAS[0]).heroi; assert.equal(a.vida, b.vida);
+});
+test('proeza do golpe: só conta quem cai no mesmo instante, pelo mesmo golpe', () => {
+  const cair = (juntos) => { const m = vazio(); for (let i = 0; i < 10; i++) { ferirInimigo(m, pronto(m, 'corpo', 200, i * 3), 99, { fonte: 'sino' }); if (!juntos) m.tempo += 0.1; } return conferir(m, m.partida, nada()); };
+  assert.ok(cair(true).includes('balao')); assert.ok(!cair(false).includes('balao')); assert.ok(!cair(true).includes('saojoao'));
+});
+test('proezas de sala: sem se ferir três vezes, um coração, soma e chefe', () => {
+  const m = vazio([], 3); m.fase = 'portas'; m.partida.feitos.limpas = 2; assert.ok(conferir(m, m.partida, nada()).includes('laco')); m.feitos.feridas = 1; assert.ok(!conferir(m, m.partida, nada()).includes('laco'));
+  m.heroi.vida = 1; assert.ok(conferir(m, m.partida, nada()).includes('vela')); m.fase = 'luta'; assert.ok(!conferir(m, m.partida, nada()).includes('vela'));
+  assert.ok(!conferir(m, m.partida, nada({ derrubados: B.proezas.soma - 1 })).includes('fita')); m.derrubados = 1; assert.ok(conferir(m, m.partida, nada({ derrubados: B.proezas.soma - 1 })).includes('fita'));
+  const c = vazio([{ id: 'pipa', nivel: 1 }, { id: 'fita', nivel: 1 }], 5); assert.deepEqual(conferir(c, c.partida, nada()).sort(), ['damiao', 'rabiola']); assert.deepEqual(conferir(c, c.partida, nada({ proezas: { damiao: 1, rabiola: 1 } })), [], 'não repete');
+});
+test('as contas das proezas passam de uma sala para outra', () => {
+  const m = vazio([], 2); m.escolha = { id: 'sino', niveis: 1 }; m.feitos.sino = 4; let p = proximaSala(m.partida, m); assert.deepEqual(p.feitos, { limpas: 1, sino: 4 }); m.feitos.feridas = 1; p = proximaSala(p, m); assert.deepEqual(p.feitos, { limpas: 0, sino: 8 });
+});
+test('cada Promessa muda a descida', () => {
+  const com = (l, sala) => ({ ...novaPartida(7, false, 'zefa', [], l), sala, poderes: [{ id: 'sino', nivel: 1 }] }), mundo = (l, sala) => criarMundo(com(l, sala), LENDAS[0]);
+  assert.equal(mundo(['cerco'], 3).atacantes, mundo([], 3).atacantes + B.promessas.cerco);
+  const enc = (l) => montarOndas(com(l, 3)).reduce((a, o) => a + o.e, 0); assert.ok(enc(['encanto']) > enc([]) + 5);
+  assert.ok(mundo(['ira'], 5).chefe.bravo && !mundo([], 5).chefe.bravo);
+  const portas = (l) => { const m = mundo(l, 2); m.ondas = []; m.premioFeito = true; passo(m, { x: 0, y: 0 }); return m.portas.length; }; assert.equal(portas(['porteira']), 2); assert.equal(portas([]), 3);
+  const cura = (l) => { const m = mundo(l, 5); m.heroi.vida = 2; m.chefe.est = 'passeia'; m.chefe.vida = 0.1; ferirInimigo(m, m.chefe, 5); passo(m, { x: 0, y: 0 }); return m.heroi.vida; }; assert.equal(cura([]), 5); assert.equal(cura(['jejum']), 2);
+  for (let s = 0; s < 100; s++) for (const sala of [2, 3, 7, 12]) { const p = { ...com(['visita'], sala), semente: s }, t = new Set(montarOndas(p).map((o) => o.tipo)), casa = MORADORES[andarDe(sala) - 1]; assert.ok([...t].some((q) => q !== 'corpo' && !casa.includes(q)), 'veio visita'); assert.ok(t.size <= 3); assert.ok(!visitas(p).includes('penada')); }
+});
+test('descida sem fim: os andares voltam, cada um cobra mais uma Promessa, e nada passa do limite', () => {
+  assert.deepEqual([1, 5, 6, 15, 16, 20, 21, 26, 31].map(andarDe), [1, 1, 2, 3, 1, 1, 2, 3, 1]); assert.deepEqual([15, 16, 21].map(trechoDe), [0, 1, 2]);
+  const p = novaPartida(3, false, 'zefa', [], ['ira']); assert.deepEqual(valendo({ ...p, sala: 15 }), ['ira']);
+  let antes = 1; for (const sala of [16, 21, 26, 31, 36]) { const v = valendo({ ...p, sala }); assert.equal(v.length, ++antes); assert.equal(estreiaDoTrecho({ ...p, sala }), v[v.length - 1]); }
+  assert.equal(valendo({ ...p, sala: 400 }).length, Object.keys(PROMESSAS).length); assert.equal(estreiaDoTrecho({ ...p, sala: 401 }), null);
+  for (let s = 0; s < 60; s++) for (const sala of [16, 18, 22, 29, 44, 199]) { const o = montarOndas({ ...p, semente: s, sala }); assert.ok(o.length); assert.ok(new Set(o.map((q) => q.tipo)).size <= 3); assert.equal(o[0].n, 1, 'quem estreia vem sozinho'); assert.ok(o.every((q) => q.n <= 24 && q.e <= q.n)); }
+  const vida = (sala) => criarMundo({ ...p, sala }, LENDAS[2]).chefe.vida; assert.ok(vida(20) > vida(15)); assert.ok(vida(5000) <= B.chefe.vidaMaxima[2] * B.fundo.vidaMaxima, 'chefe tem limite');
+});
+test('seguir depois da peleja final: cura, portas e sala 16', () => {
+  const m = vazio([{ id: 'sino', nivel: 1 }], 15); m.heroi.vida = 1; m.chefe.est = 'passeia'; m.chefe.vida = 0.1; ferirInimigo(m, m.chefe, 5); passo(m, { x: 0, y: 0 }); assert.equal(m.fim, 'vitoria');
+  seguir(m); assert.equal(m.fim, null); rodar(m, 2); assert.equal(m.fase, 'portas'); assert.equal(m.heroi.vida, 1 + B.chefe.cura);
+  m.escolha = m.portas[0]; const p = proximaSala(m.partida, m); assert.equal(p.sala, 16); assert.equal(criarMundo(p, LENDAS[0]).andar, 1);
+});
+test('com tudo no máximo, a porta traz um coração', () => {
+  const l = Object.keys(PODERES).map((id) => ({ id, nivel: 3 })), p = { ...novaPartida(2), sala: 40, vida: 2, poderes: l }, o = ofertas(p, l); assert.deepEqual(o.map((q) => q.id), ['coracao']);
+  const m = criarMundo(p, LENDAS[0]); m.escolha = o[0]; const q = proximaSala(p, m); assert.equal(q.vida, 3); assert.equal(q.poderes.length, 16);
+});
+test('a descida sem fim termina para o robô bom, sem travar', () => {
+  for (const s of [4000, 11919, 19838]) { const r = jogar('bom', s, [], { fundo: true }); assert.ok(!r.travou, 'travou na sala ' + r.sala); assert.ok(r.sala < 200); }
 });

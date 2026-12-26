@@ -75,7 +75,7 @@ export function passoRival(m, dt) {
   r.t += dt;
   if (r.est === 'entra') {
     if (dist(h, m.premio) < 24) {
-      ganhar(m, 'antes');
+      ganhar(m, 'antes'); m.feitos.antes++;
       r.est = 'foge'; r.t = n.tempoFuga; // perdeu a corrida: vai embora
       return;
     }
@@ -93,7 +93,7 @@ export function passoRival(m, dt) {
   const indoEmbora = r.t >= n.tempoFuga;
   fugir(r, h, n, m.campeao.habitos.lado || 0, indoEmbora, dt);
   if (m.premio && dist(r, h) < n.pegar) {
-    m.pontos += n.pontos;
+    m.pontos += n.pontos; m.feitos.pegou++;
     ganhar(m, 'pego');
     r.est = 'pego'; r.t = 0;
     evento(m, 'rivalPego', { x: r.x, y: r.y });

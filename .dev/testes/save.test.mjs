@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lerDados, dadosVazios, caber, LIMITE, VERSAO, MAX_FOLHETOS } from '../../js/regras/salvar.js';
 import { novaPartida } from '../../js/regras/partida.js';
+import { PROEZAS, fechadosDe } from '../../js/regras/proezas.js';
 import { LENDAS } from '../../js/regras/linhagem.js';
 import { criarPonte } from '../../js/ponte.js';
 import { ABERTURAS, ABERTURAS_DE, FECHOS, FECHOS_DE, quadra, versoDoRival } from '../../js/regras/versos.js';
@@ -9,11 +10,11 @@ import { PODERES, FUSOES } from '../../js/regras/poderes.js';
 
 const camp = { ...LENDAS[0], lenda: false, nome: 'Zefa do Triz', marcos: [LENDAS[0].poderes, LENDAS[0].poderes] };
 test('o que foi salvo volta igual', () => {
-  const d = { ...dadosVazios(), partida: { ...novaPartida(8, false, 'damiao'), sala: 8, marcos: [[{ id: 'sino', nivel: 1 }]], vida: 2, poderes: [{ id: 'sino', nivel: 2 }] }, linhagem: [camp], folhetos: [camp], vistos: ['corpo'], vitorias: 1 };
+  const d = { ...dadosVazios(), partida: { ...novaPartida(8, false, 'damiao'), sala: 23, marcos: [[{ id: 'sino', nivel: 1 }]], vida: 2, poderes: [{ id: 'sino', nivel: 2 }], fechados: ['laco', 'curral'], promessas: ['ira'], feitos: { limpas: 2, sino: 7 } }, linhagem: [{ ...camp, fechados: ['curral'] }], folhetos: [{ ...camp, titulo: 'A peleja de Zefa', contra: 'tiao', promessas: 2, fundo: 31 }], vistos: ['corpo'], vitorias: 1, melhorSala: 31, promessas: ['cerco', 'jejum'], derrubados: 77, proezas: { damiao: 1, tiao: 1, quiteria: 1, vela: 1 } };
   assert.deepEqual(lerDados(JSON.parse(JSON.stringify(d))).dados, d);
 });
 test('lixo não derruba o jogo', () => {
-  for (const x of [null, 5, 'a', [], {}, { versao: 'x' }, { versao: 1, partida: { semente: NaN }, linhagem: [null, 3, { nome: 1 }], folhetos: 'z', vistos: [1, {}] }, { versao: 1, partida: { semente: 1, sala: 99, vida: 5 } }, { versao: 1, partida: { semente: 1, sala: 2, vida: 0 } }]) {
+  for (const x of [null, 5, 'a', [], {}, { versao: 'x' }, { versao: 1, partida: { semente: NaN }, linhagem: [null, 3, { nome: 1 }], folhetos: 'z', vistos: [1, {}] }, { versao: 1, partida: { semente: 1, sala: 0, vida: 5 } }, { versao: 1, partida: { semente: 1, sala: 2, vida: 0 } }]) {
     const { dados } = lerDados(x); assert.equal(dados.versao, VERSAO); assert.equal(dados.partida, null); assert.deepEqual(dados.linhagem, []);
   }
   const { dados } = lerDados({ versao: 1, partida: { semente: 1, sala: 2, vida: 77, poderes: [{ id: '__proto__' }, { id: 'sino', nivel: 99 }, { id: 'sino' }] } });
@@ -72,4 +73,24 @@ test('versos: há fecho para cada poder e fusão, e as rimas batem', () => {
     assert.doesNotMatch(q('quiteria'), /Zefa|Damião|Tião|\bele\b|dele|facão|ferrão/i);
   }
   assert.match(versoDoRival({ ...camp, habitos: { dist: 95, lado: 0.9, parado: 0 } })[0], /direita/);
+});
+
+test('versão 3: o que a pessoa já levou a uma vitória continua aberto; o resto vira proeza', () => {
+  const velho = { nome: 'Damião do Curral', heroi: 'damiao', semente: 4, numero: 1, habitos: {}, marcos: [], poderes: [{ id: 'laco', nivel: 2 }, { id: 'espinho', nivel: 1 }, { id: 'pipa', nivel: 1 }] };
+  const p = { ...novaPartida(8), sala: 7, poderes: [{ id: 'vela', nivel: 1 }] }; for (const k of ['fechados', 'promessas', 'feitos']) delete p[k];
+  const { dados: d } = lerDados({ versao: 3, partida: p, linhagem: [velho], folhetos: [velho, { ...velho, numero: 2, heroi: 'zefa' }], proezas: {}, vistos: [], heroi: 'damiao', partidas: 5, vitorias: 2, melhorSala: 15, melhorPontos: 10 });
+  assert.deepEqual(Object.keys(d.proezas).sort(), ['curral', 'damiao', 'laco', 'pipa', 'quiteria', 'tiao', 'vela']);
+  assert.deepEqual(d.partida.fechados, [], 'a partida pela metade segue como estava'); assert.equal(d.partida.sala, 7);
+  assert.equal(d.folhetos[0].titulo, 'A peleja de Damião com Donana da Noite Funda'); assert.equal(d.folhetos[1].contra, 'damiao'); assert.deepEqual(d.promessas, []);
+  assert.ok(fechadosDe(d.proezas).includes('fita')); assert.ok(!fechadosDe(d.proezas).includes('laco'));
+});
+test('proezas e Promessas estranhas no save são ignoradas', () => {
+  const { dados: d } = lerDados({ ...dadosVazios(), proezas: { laco: 1, __proto__: 1, toString: 1, vela: 'x', pipa: 7, xis: 1 }, promessas: ['ira', 'ira', 3, 'constructor'], vitorias: 0 });
+  assert.deepEqual(d.proezas, { laco: 1 }); assert.deepEqual(d.promessas, [], 'Promessas só depois da primeira vitória');
+  assert.deepEqual(lerDados({ ...dadosVazios(), vitorias: 1, promessas: ['ira', 'ira', 3, 'constructor'] }).dados.promessas, ['ira']);
+  assert.ok(Object.keys(PROEZAS).length === 15);
+});
+test('60 folhetos cheios cabem no save sem cortar nenhum', () => {
+  const f = { ...camp, marcos: [], nome: 'Quitéria dos Ramos Ligeiros', titulo: 'A peleja de Quitéria com a Quitéria dos Ramos Ligeiros', contra: 'quiteria', promessas: 6, fundo: 120, poderes: Object.keys(PODERES).map((id) => ({ id, nivel: 3 })) };
+  const c = caber({ ...dadosVazios(), folhetos: Array(80).fill(f), linhagem: [f, f, f] }); assert.equal(c.folhetos.length, MAX_FOLHETOS); assert.ok(Buffer.byteLength(JSON.stringify(c)) < LIMITE);
 });

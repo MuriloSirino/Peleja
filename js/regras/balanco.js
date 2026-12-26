@@ -228,5 +228,16 @@ export const B = {
     fraqueza: { parado: 1.0, lado: 2, ladoDist: 125, perto: 0.9, borda: 62 },
   },
 
+  // Proezas: o que é preciso fazer para abrir cada coisa.
+  proezas: { golpe: 10, golpao: 20, triz: 8, limpas: 3, encantado: 3, soma: 1000, volta: 4, sino: 60 },
+  // Promessas: quanto cada uma muda.
+  promessas: { cerco: 2, visitas: 1, encantados: 3, portas: 2, pontos: 0.25 },
+  // Descida sem fim: a cada andar entra mais uma Promessa e a horda cresce, até um limite.
+  fundo: {
+    atacantes: 10, maisAtacantes: 1, atacantesMaximo: 18, horda: 0.1, hordaMaxima: 1.6, fortes: 1, fortesMaximo: 5, pressa: 0.06, pressaMaxima: 0.4,
+    vida: 0.1, vidaMaxima: 1.5, folego: 0, folegoMais: 0.6, // vida a mais do chefe (com limite) e das assombrações, por andar
+    encantos: ['santo', 'dois', 'fogo'],
+  },
+  maximoVivos: 30, // com mais gente que isso na sala, a próxima onda espera
   pontos: { sala: 100, chefe: 1000, coracao: 40, premio: 50 },
 };
