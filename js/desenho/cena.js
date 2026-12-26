@@ -43,26 +43,26 @@ export function criarCena(canvas) {
   /** Imagens prontas, por andar. @type {Record<string, any>} */
   let prontas = {};
   let emUso = '', ocupado = false;
-  const chave = (/** @type {number} */ andar, /** @type {string} */ quem) => andar + quem;
+  const chave = (/** @type {number} */ andar, /** @type {string} */ quem, /** @type {(string|null)[]} */ herois) => andar + quem + herois.filter(Boolean).sort();
   // no meio da partida, só pedacinhos de trabalho por vez
   const fatia = () => (ocupado ? 5 : 26);
 
-  /** Grava o que falta para um andar. @param {number} andar @param {string} quem herói do campeão que espera lá */
-  async function preparar(andar, quem) {
+  /** Grava o que falta para um andar. @param {number} andar @param {string} quem herói do campeão que espera lá @param {(string|null)[]} herois heróis azuis que podem aparecer */
+  async function preparar(andar, quem, herois) {
     const res = limitar(esc * dpr, 1, 3);
     if (resGravada && res >= resGravada * 1.3) prontas = {}; // a tela cresceu muito: grava de novo
     if (!Object.keys(prontas).length) resGravada = res;
-    const guarda = prontas, r = resGravada, k = chave(andar, quem);
+    const guarda = prontas, r = resGravada, k = andar + quem;
     guarda.comuns ||= prepararGravuras(r, 1, 0, quem, fatia);
     guarda[k] ||= prepararGravuras(r, andar, 1, quem, fatia);
-    const [comuns, figuras] = await Promise.all([guarda.comuns, guarda[k]]);
-    guarda['ok' + k] = { ...comuns, ...figuras };
+    const azuis = herois.filter(Boolean).map((h) => (guarda['azul' + h] ||= prepararGravuras(r, 1, 2, /** @type {string} */ (h), fatia)));
+    guarda['ok' + chave(andar, quem, herois)] = Object.assign({}, ...await Promise.all([guarda.comuns, guarda[k], ...azuis]));
   }
-  const pronto = (/** @type {number} */ andar, /** @type {string} */ quem) => !!prontas['ok' + chave(andar, quem)];
+  const pronto = (/** @type {number} */ andar, /** @type {string} */ quem, /** @type {(string|null)[]} */ herois) => !!prontas['ok' + chave(andar, quem, herois)];
 
-  /** Troca o andar em uso: cor do perigo, figuras e chão. Só chame com tudo pronto. @param {number} andar @param {string} quem */
-  function usar(andar, quem) {
-    const k = chave(andar, quem);
+  /** Troca o andar em uso: cor do perigo, figuras e chão. Só chame com tudo pronto. @param {number} andar @param {string} quem @param {(string|null)[]} herois */
+  function usar(andar, quem, herois) {
+    const k = chave(andar, quem, herois);
     usarCor(andar);
     if (emUso === k + resGravada) return;
     if (!chao || chaoDe !== andar + '/' + resGravada) { chao = prepararChao(Math.min(2, resGravada * 0.8), andar === 2 ? 12 : 7, andar); chaoDe = andar + '/' + resGravada; }

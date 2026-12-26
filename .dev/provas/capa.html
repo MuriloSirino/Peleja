@@ -1,8 +1,8 @@
 <!doctype html><meta charset="utf-8"><style>@font-face{font-family:"Alfa Slab One";src:url(../../fonte/alfa-slab-one.woff2)}body{margin:0;background:#efe0bd}</style><script type="module">
-import { COR, gravar, poli, talho, bola, massa, estrela } from '../../js/desenho/tinta.js';
+import { COR, perigo as V, gravar, poli, talho, bola, massa, estrela } from '../../js/desenho/tinta.js';
 import { zefa, cacto, sol } from '../../js/desenho/bonecos.js';
 import { criarSorteio } from '../../js/regras/sorteio.js';
-await document.fonts.load('20px "Alfa Slab One"'); const { papel: P, tinta: T, heroi: H, perigo: V } = COR, s = criarSorteio(4);
+await document.fonts.load('20px "Alfa Slab One"'); const { papel: P, tinta: T, heroi: H } = COR, s = criarSorteio(4);
 const g = gravar({ x: 0, y: 0, l: 256, a: 256, res: 2, contorno: 0, torto: 0.7, falhas: 1, semente: 9, faz(c) {
   c.fillStyle = P; c.fillRect(0, 0, 256, 256);
   c.save(); c.translate(128, 122); sol(c, 78, 0); bola(c, 0, 0, 68, V); c.restore();

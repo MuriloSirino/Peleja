@@ -148,8 +148,8 @@ export const B = {
   chefe: {
     raio: 20, vel: 122, fogeAte: 115,
     // um valor por andar; a vida nunca passa do máximo, seja qual for a combinação
-    vida: [580, 820], vidaPorNivel: 25, vidaMaxima: [1000, 1400],
-    cura: 2, respiro: 1.2, // corações que voltam ao vencer um chefe do caminho
+    vida: [480, 720], vidaPorNivel: 25, vidaMaxima: [1000, 1400],
+    cura: 3, respiro: 1.2, // corações que voltam ao vencer um chefe do caminho
     // o dano que ele sofre fora e dentro da brecha
     defesa: 0.45, brechaDano: 1.25, danoMaximoPorGolpe: 34,
     distMin: 70, distMax: 165,

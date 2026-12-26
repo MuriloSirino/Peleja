@@ -1,6 +1,7 @@
 # Peleja
 
-Roguelike de ação com visual de xilogravura de cordel, para o Playloop. O chefe é o último campeão de quem joga.
+Roguelike de ação com visual de xilogravura de cordel, para o Playloop. Os chefes são os últimos campeões de quem joga.
+Nesta etapa: dois andares (o Sertão e a Mata), cinco salas em cada, e dois heróis (Zefa e Damião).
 HTML, CSS e JavaScript puros, sem build e sem bibliotecas.
 
 ## Rodar
@@ -36,7 +37,7 @@ Todos os números estão em `js/regras/balanco.js`. Depois de mudar, veja o efei
 node .dev/robos.mjs 200
 ```
 
-Meta: o robô mediano chega ao chefe em 40–50% das partidas e vence 15–25%; o parado nunca vence.
+Referência atual: o robô mediano chega ao primeiro chefe em cerca de 40% das partidas e à Mata em 17% e vence os dois andares em 5–9%; o bom vence em cerca de 73%; o parado nunca chega ao chefe.
 Com `--fundo`, os robôs jogam também sem cada poder, para mostrar se algum virou obrigatório.
 
 ## Pastas

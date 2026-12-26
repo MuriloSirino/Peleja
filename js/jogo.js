@@ -61,6 +61,8 @@ const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 const salvar = () => { if (podeSalvar) ponte.salvar(caber({ ...dados, partida: estado === 'fim' ? null : partida })); };
 /** Damião aparece para quem já chegou ao primeiro chefe. */
 const outroHeroi = () => (Math.max(dados.melhorSala, dados.vitorias ? 5 : 0) < B.salasPorAndar ? null : dados.heroi === 'zefa' ? 'damiao' : 'zefa');
+/** Heróis azuis que podem aparecer nesta sala. */
+const azuis = () => (partida.sala > 1 ? [partida.heroi] : [partida.heroi, outroHeroi()]);
 const campeaoDaqui = () => chefeDoAndar(dados.linhagem, andarDe(partida.sala));
 const novaSemente = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
@@ -139,19 +141,19 @@ function montarSala() {
 /** Põe em uso as figuras do andar desta sala, gravando antes se faltarem. */
 async function vestirAndar() {
   const a = andarDe(partida.sala), q = campeaoDaqui().heroi;
-  await cena.preparar(a, q);
+  await cena.preparar(a, q, azuis());
   if (andarPronto()) vestir();
 }
 /** Só com tudo gravado. */
 function vestir() {
-  cena.usar(andarDe(partida.sala), campeaoDaqui().heroi); painel.esquecer();
+  cena.usar(andarDe(partida.sala), campeaoDaqui().heroi, azuis()); painel.esquecer();
   document.documentElement.style.setProperty('--perigo', perigo);
 }
-const andarPronto = () => cena.pronto(andarDe(partida.sala), campeaoDaqui().heroi);
+const andarPronto = () => cena.pronto(andarDe(partida.sala), campeaoDaqui().heroi, azuis());
 /** Grava o próximo andar aos poucos, quando a luta já acabou. */
 function adiantarAndar() {
   const a = andarDe(partida.sala) + 1;
-  if (a <= B.andares) cena.preparar(a, chefeDoAndar(dados.linhagem, a).heroi);
+  if (a <= B.andares) cena.preparar(a, chefeDoAndar(dados.linhagem, a).heroi, [partida.heroi]);
 }
 /** Primeiro toque da partida. */
 function comecar() {
@@ -165,7 +167,7 @@ function comecar() {
 const ANDARES = ['O Sertão', 'A Mata'];
 function anunciarSala() {
   if (mundo.chefe) avisar(titulo(mundo.campeao, partida.heroi), '', B.chefe.entra, 'peleja');
-  else if (noAndar(partida.sala) === 1 && partida.sala > 1) avisar(ANDARES[mundo.andar - 1], 'Segundo andar. O perigo aqui é verde.', 2.8, 'andar');
+  else if (noAndar(partida.sala) === 1 && partida.sala > 1) avisar(ANDARES[mundo.andar - 1], 'O perigo aqui é verde.', 2.2, 'andar');
   else if (mundo.outro && !dados.vistos.includes('troca')) avisar('Damião chegou', 'Encoste nele para jogar com ele.', 3);
 }
 
@@ -215,7 +217,7 @@ function acabou() {
   }
   salvar();
   ponte.terminar(pontos);
-  cena.preparar(1, chefeDoAndar(dados.linhagem, 1).heroi); // a próxima partida começa no Sertão
+  cena.preparar(1, chefeDoAndar(dados.linhagem, 1).heroi, [dados.heroi, outroHeroi()]); // a próxima partida começa no Sertão
 }
 /** @type {string[]} */ let novidades = [];
 /** @type {any} */ let vencido = null;
@@ -344,7 +346,7 @@ function quadroDoJogo(dt) {
   if (estado === 'jogo' && mundo.fim && congela <= 0) acabou();
   if (estado === 'fim') {
     if (tFim > 0) { som.clima(0, false, mundo.andar); if ((tFim -= dt) <= 0) { letreiro.className = ''; if (mundo.fim === 'vitoria') telaDoFolheto(); else telaDeDerrota(); tPode = mundo.fim === 'vitoria' ? 1.1 : 0.45; } }
-    else if (!podeRecomecar && (tPode -= dt) <= 0 && cena.pronto(1, chefeDoAndar(dados.linhagem, 1).heroi)) { podeRecomecar = true; fim.classList.add('pode'); }
+    else if (!podeRecomecar && (tPode -= dt) <= 0 && cena.pronto(1, chefeDoAndar(dados.linhagem, 1).heroi, [dados.heroi, outroHeroi()])) { podeRecomecar = true; fim.classList.add('pode'); }
   }
 }
 let tPode = 0;
@@ -393,7 +395,10 @@ async function abrir() {
   cena.medir(l, a, devicePixelRatio || 1); painel.medir(l, a, devicePixelRatio || 1);
   const letras = Promise.race([Promise.all(['20px "Alfa Slab One"', '600 16px "Zilla Slab"'].map((f) => document.fonts.load(f, 'Peleja ção'))).catch(() => {}), new Promise((ok) => setTimeout(ok, 2500))]);
   partida = novaPartida(novaSemente(), true);
-  const [lido] = await Promise.all([ponte.carregar(5500), letras, cena.preparar(1, campeaoDaqui().heroi)]);
+  // quase sempre o save chega logo e só o andar certo é gravado; se demora, adianta o Sertão
+  const carga = ponte.carregar(5500);
+  await Promise.race([carga, new Promise((ok) => setTimeout(ok, 300))]).then((r) => r || cena.preparar(1, campeaoDaqui().heroi, ['zefa']));
+  const [lido] = await Promise.all([carga, letras]);
   if (lido.ok) { const r = lerDados(lido.dados); dados = r.dados; podeSalvar = !r.futuro; }
   partida = dados.partida || novaPartida(novaSemente(), dados.partidas === 0, dados.heroi);
   liberado = !!outroHeroi();

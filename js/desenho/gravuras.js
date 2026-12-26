@@ -14,13 +14,13 @@ export const MARGEM = 170; // quanto do lado de fora da arena é desenhado
 
 /**
  * Lista de gravuras: nome, tamanho, caixa e desenho.
- * parte 0: não muda de cor e serve em qualquer andar. parte 1: o que é daquele andar ou usa a cor do perigo.
- * @param {number} andar @param {number} parte @param {string} quem herói do campeão daquele andar
+ * parte 0: não muda de cor e serve em qualquer andar. parte 1: o que é daquele andar ou usa a cor do perigo. parte 2: um herói jogável.
+ * @param {number} andar @param {number} parte @param {string} quem herói do campeão daquele andar (parte 1) ou o jogável (parte 2)
  */
 function lista(andar, parte, quem) {
   /** @type {Lista} */
   const l = [];
-  if (!parte) comuns(l); else {
+  if (!parte) comuns(l); else if (parte === 2) jogavel(l, quem); else {
     porCor(l, quem);
     if (andar === 1) sertao(l); else mata(l);
   }
@@ -28,18 +28,22 @@ function lista(andar, parte, quem) {
 }
 
 /** @typedef {[string, number, number[], (c:CanvasRenderingContext2D)=>void, any?][]} Lista */
-const DESENHO = { z: b.zefa, d: damiao };
 
-/** @param {Lista} l */
-function comuns(l) {
+/** @param {Lista} l @param {string} quem */
+function jogavel(l, quem) {
+  const [p, faz] = quem === 'damiao' ? /** @type {const} */ (['d', damiao]) : /** @type {const} */ (['z', b.zefa]);
   const cz = [-50, -112, 124, 124];
-  for (const [p, faz] of Object.entries(DESENHO)) for (const sem of [false, true]) {
+  for (const sem of [false, true]) {
     const z = (/** @type {string} */ n, /** @type {any} */ o) => l.push([p + (sem ? 's_' : '_') + n, TAM.zefa, cz, (c) => faz(c, { cor: COR.heroi, semChapeu: sem, ...o })]);
     z('p0', {}); z('p1', { respira: 1 });
     for (let i = 0; i < 4; i++) z('a' + i, { passo: i });
     for (let i = 0; i < 3; i++) z('g' + i, { golpe: i });
     z('dor', { dor: true });
   }
+}
+
+/** @param {Lista} l */
+function comuns(l) {
   const cc = [-30, -78, 60, 88];
   for (let i = 0; i < 4; i++) l.push(['corpo_a' + i, TAM.corpo, cc, (c) => b.corpo(c, { pose: 'anda', q: i })]);
   for (const p of /** @type {const} */ (['arma', 'pula', 'cai'])) l.push(['corpo_' + p, TAM.corpo, [-36, -82, 72, 94], (c) => b.corpo(c, { pose: p })]);
