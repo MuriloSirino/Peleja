@@ -9,7 +9,7 @@ export const PROEZAS = {
   damiao: { nome: 'Cara a cara', texto: 'Chegue à peleja do Sertão.' },
   tiao: { nome: 'Sertão vencido', texto: 'Vença a peleja do Sertão.' },
   quiteria: { nome: 'Mato adentro', texto: 'Chegue à terceira sala da Mata.' },
-  chapeu: { nome: 'Pega ladrão', texto: 'Alcance o rival e tome o prêmio.' },
+  espinho: { nome: 'Pega ladrão', texto: 'Alcance o rival e tome o prêmio.' },
   balao: { nome: 'Golpe cheio', texto: `Derrube ${N.golpe} com um só golpe.` },
   punhais: { nome: 'Por um triz', texto: `Escape por um triz ${N.triz} vezes em uma sala.` },
   pipa: { nome: 'Pé ligeiro', texto: 'Chegue ao prêmio antes do rival.' },
@@ -39,7 +39,7 @@ export function conferir(m, p, dados) {
   /** @type {Record<string, boolean>} */
   const fez = {
     damiao: m.sala >= 5, tiao: m.sala > 5 || (m.sala === 5 && limpa), quiteria: m.sala >= 8,
-    chapeu: f.pegou > 0, balao: f.golpe >= N.golpe, punhais: f.triz >= N.triz,
+    espinho: f.pegou > 0, balao: f.golpe >= N.golpe, punhais: f.triz >= N.triz,
     pipa: f.antes > 0, vela: limpa && m.heroi.vida === 1 && !m.chefe,
     laco: limpa && !f.feridas && p.feitos.limpas + 1 >= N.limpas,
     polvora: f.encantado >= N.encantado, fita: dados.derrubados + m.derrubados >= N.soma,

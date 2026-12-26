@@ -46,8 +46,8 @@ Todos os números estão em `js/regras/balanco.js`. Depois de mudar, veja o efei
 node .dev/robos.mjs 200
 ```
 
-Referência atual: o robô mediano vence o primeiro chefe em 40–54% das partidas, passa da Mata em 13–25% e vence os três andares em 6–13%; o bom vence em 45–73%; o parado nunca vence o primeiro chefe.
-Com `--quarta`, mostra o resto: começando sem nenhuma proeza, o bom vence em cerca de 60–70%, e com as seis Promessas em cerca de 20%; na descida sem fim ele costuma parar perto da sala 40.
+Referência atual, com tudo aberto: o robô iniciante chega ao primeiro chefe em 43–60% das partidas e vence os três andares em até 5%; o mediano vence em 25–28%; o bom, em 75–95%; o parado nunca chega ao primeiro chefe.
+Com `--quarta`, mostra o resto: começando sem nenhuma proeza, o iniciante vence em cerca de 8% e o mediano em cerca de metade; com as seis Promessas, o bom cai para cerca de 60%; na descida sem fim ele costuma parar perto da sala 40.
 Com `--fundo`, os robôs jogam também sem cada poder, para mostrar se algum virou obrigatório.
 
 ## Pastas

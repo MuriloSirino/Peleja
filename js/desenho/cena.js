@@ -240,7 +240,7 @@ export function criarCena(canvas) {
         if (e.est === 'ossos') { carimbar(c, g['ossos' + (e.t < 0.9 && q % 2 ? 1 : 0)], x, y); return; }
         sombra(x, y, 11);
         if (e.est === 'avisa') {
-          const f = 1 - e.t / B.corpo.aviso;
+          const f = 1 - e.t / B.corpo.aviso[m.grau - 1];
           if (f < 0.62) { carimbar(c, g.corpo_arma, x + (q % 2 ? 1 : -1), y, dor, v); return; }
           const k = (f - 0.62) / 0.38; // salto
           carimbar(c, g.corpo_pula, x + (e.alvo.x - e.x) * k, y + (e.alvo.y - e.y) * k - Math.sin(k * Math.PI) * 26, dor, v); return;

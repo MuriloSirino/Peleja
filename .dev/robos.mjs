@@ -42,7 +42,7 @@ if (!isMainThread) {
 
   if (process.argv.includes('--quarta')) {
     const ids = Object.keys(PROMESSAS), gs = [
-      ['mediano no começo', 'mediano', { fechados: fechadosDe({}) }], ['mediano com Chapéu', 'mediano', { fechados: fechadosDe({ chapeu: 1 }) }], ['bom no começo', 'bom', { fechados: fechadosDe({}) }],
+      ['mediano no começo', 'mediano', { fechados: fechadosDe({}) }], ['iniciante no começo', 'iniciante', { fechados: fechadosDe({}) }], ['bom no começo', 'bom', { fechados: fechadosDe({}) }],
       ...ids.map((id) => ['bom, ' + PROMESSAS[id].nome, 'bom', { promessas: [id] }]), ['bom, as seis', 'bom', { promessas: ids }], ['bom, descida sem fim', 'bom', { fundo: true }], ['mediano, sem fim', 'mediano', { fundo: true }],
     ];
     const rs = await rodar(gs.flatMap(([, n, op]) => grupo(n, 4000, 7919, null, op)));

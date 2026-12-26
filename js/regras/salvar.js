@@ -7,7 +7,7 @@ import { HEROIS, LENDAS, titulo } from './linhagem.js';
 import { PROEZAS } from './proezas.js';
 import { PROMESSAS } from './promessas.js';
 
-export const VERSAO = 4;
+export const VERSAO = 5;
 export const LIMITE = 90 * 1024; // folga abaixo dos 100 KB do Playloop
 export const MAX_FOLHETOS = 60;
 const SALA_MAXIMA = 9999;
@@ -52,6 +52,8 @@ export const MIGRACOES = {
     }
     return { ...d, versao: 4, folhetos, proezas };
   },
+  // o Chapéu passou a vir aberto e o Espinho virou proeza: quem já jogava fica com os dois
+  4: (d) => { const p = d.partida, x = /** @type {string[]} */ (['espinho', 'chapeu']); return { ...d, versao: 5, proezas: { ...d.proezas, espinho: 1 }, partida: p && Array.isArray(p.fechados) ? { ...p, fechados: p.fechados.filter((/** @type {string} */ id) => !x.includes(id)) } : p }; },
 };
 
 const num = (/** @type {any} */ v, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ padrao) =>

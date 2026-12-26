@@ -36,7 +36,7 @@ export function criarChefe(m) {
 /** @param {Mundo} m @param {Inimigo} e */
 function montarFila(m, e) {
   const n = B.chefe.sequencia[m.grau - 1][e.bravo ? 1 : 0];
-  e.fila = [e.basico];
+  e.fila = [e.basico]; e.tropecou = false;
   while (e.fila.length < n) {
     if (!e.saco.length) e.saco = m.sorte.embaralhar(e.golpes);
     e.fila.push(e.saco.pop() || e.basico);
@@ -369,7 +369,7 @@ export function passoChefe(m, e, dt) {
   const d = dist(e, h), a = angulo(e, h);
   const v = c.vel * (e.bravo ? 1.2 : 1) * (e.t < 0 ? 1.7 : 1);
   const naBorda = e.x < c.fraqueza.borda || e.y < c.fraqueza.borda || e.x > B.arena.l - c.fraqueza.borda || e.y > B.arena.a - c.fraqueza.borda;
-  if (e.fraqueza === 'longe' && naBorda && d < 95) { evento(m, 'tropeca', { x: e.x, y: e.y }); abrir(m, e, c.brecha, false); return; }
+  if (e.fraqueza === 'longe' && naBorda && d < 95 && !e.tropecou) { e.tropecou = true; /* uma vez por sequência: encurralado, ele também ataca */ evento(m, 'tropeca', { x: e.x, y: e.y }); abrir(m, e, c.brecha, false); return; }
   let ax = 0, ay = 0;
   if (d > quer + 12) { ax += Math.cos(a); ay += Math.sin(a); }
   else if (d < quer - 20) { ax -= Math.cos(a); ay -= Math.sin(a); }

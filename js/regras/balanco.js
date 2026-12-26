@@ -33,15 +33,15 @@ export const B = {
   troca: { lugares: [[82, 48], [-82, 48], [0, 106]], pegar: 24, solta: 46 },
 
   // Quantos inimigos podem atacar ao mesmo tempo, por sala. Os outros cercam.
-  atacantes: [2, 5, 6, 7, 4, 8, 8, 9, 10, 5, 9, 9, 10, 11, 6],
+  atacantes: [2, 4, 4, 5, 4, 7, 8, 9, 10, 5, 9, 9, 10, 11, 6],
 
   corpo: {
-    raio: 10, vida: 10, vel: 74, cerco: 104, bote: 78, aviso: 0.6, raioGolpe: 25,
+    raio: 10, vida: 10, vel: 74, cerco: 104, bote: 78, aviso: [0.76, 0.68, 0.61], raioGolpe: 25, // o aviso encurta a cada andar
     antecipa: 0.42, descanso: 0.6, espera: [0.15, 0.6], ossos: 2.8, pisar: 21, pontos: 10,
   },
   mula: {
     raio: 15, vida: 50, vel: 52, dist: 135, mira: 0.25, aviso: 0.7, disparo: 430, larg: 32,
-    tonta: 1.9, danoTonta: 2, espera: 1.3, fogo: 2.6, danoEmOutros: 20, pontos: 40,
+    tonta: 1.9, danoTonta: 2, espera: 1.3, fogo: 2, danoEmOutros: 20, pontos: 40,
   },
   carcara: {
     raio: 13, vida: 20, vel: 138, caca: 1.5, aviso: 0.68, antecipa: 0.62, raioGolpe: 33,
@@ -91,7 +91,7 @@ export const B = {
   encantos: /** @type {Record<number, string[]>} */ ({ 4: ['fogo'], 6: ['dois'], 7: ['santo'], 8: ['dois', 'santo', 'fogo'], 9: ['santo', 'fogo', 'dois'], 11: ['fogo', 'dois'], 12: ['santo', 'fogo'], 13: ['dois', 'santo', 'fogo'], 14: ['santo', 'dois', 'fogo'] }),
   santo: { raio: 78, passa: 0.15, vida: 14 },
   dois: { vida: 0.7, raio: 8, salta: 150 },
-  encantado: { aviso: 1, raio: 52, dano: 30, vidaExtra: 10, pontos: 25 },
+  encantado: { aviso: 1.15, raio: 47, dano: 30, vidaExtra: 10, pontos: 25 },
 
   // Ondas de cada sala. "novo" é o inimigo que estreia na sala, primeiro sozinho.
   // "outro" é um que já apareceu. n = quantidade; e = quantos deles são encantados.
@@ -191,17 +191,17 @@ export const B = {
   chefe: {
     raio: 20, vel: 122, fogeAte: 115,
     // um valor por andar; a vida nunca passa do máximo, seja qual for a combinação
-    vida: [400, 760, 1600], vidaPorNivel: 25, vidaMaxima: [1000, 1500, 2500],
+    vida: [320, 620, 1500], vidaPorNivel: 25, vidaMaxima: [1000, 1500, 2500],
     cura: 3, respiro: 1.2, // corações que voltam ao vencer um chefe do caminho
     // o dano que ele sofre fora e dentro da brecha
     defesa: 0.45, brechaDano: 1.25, danoMaximoPorGolpe: 34,
     distMin: 70, distMax: 165,
     entra: 1.8, passeio: [0.35, 0.12], // calmo, bravo
-    sequencia: [[2, 3], [3, 4], [3, 5]], brecha: 2.1, // golpes seguidos por andar: calmo, bravo
+    sequencia: [[2, 3], [2, 4], [3, 5]], brecha: 2.1, // golpes seguidos por andar: calmo, bravo
     bravo: 0.5,
     chama: [0.7, 0.35], chamados: 4,
     aviso: 0.7, antecipa: 0.35,
-    folga: [1.22, 1.08, 1], // quanto os avisos dele demoram a mais em cada andar
+    folga: [1.35, 1.25, 1.05], // quanto os avisos dele demoram a mais em cada andar
     talho: { raio: 110, abertura: 2.4, segundo: 0.6 },
     corrida: { vel: 600, larg: 40, fogo: 2.6 },
     foguete: { vel: 250, raio: 8 },

@@ -76,7 +76,7 @@ test('encantado avisa e explode, ferindo também os outros', () => {
   const m = vazio(), e = pronto(m, 'corpo', 150, 0, 'fogo'), o = pronto(m, 'corpo', 180, 0); o.espera = 9;
   m.heroi.golpeT = 99; ferirInimigo(m, e, 99);
   assert.ok(m.avisos.some((a) => a.fonte === 'encantado' && a.t >= 0.6));
-  o.tonto = 2; rodar(m, 1); assert.equal(o.est, 'ossos');
+  o.tonto = 2; rodar(m, B.encantado.aviso + 0.05); assert.equal(o.est, 'ossos');
 });
 test('golpe tira um coração e protege por cerca de 1 s', () => {
   const m = vazio();
@@ -300,7 +300,7 @@ test('todo golpe de chefe funciona e a brecha sempre vem, com os quatro heróis'
     const heroi = Object.keys(HEROIS)[(k + j) % 4];
     const m = criarMundo({ ...novaPartida(7), sala: [5, 10, 15, 15][j] }, { ...LENDAS[0], heroi, poderes: ps.map((q) => ({ id: q, nivel: 3 })), habitos: h }), robo = criarRobo('bom', 1);
     m.heroi.vida = 99; let b = 0; const usados = new Set();
-    for (let i = 0; i < 60 * 30; i++) { passo(m, robo(m)); m.chefe.vida = Math.max(m.chefe.vida, 200); if (m.chefe.golpe) usados.add(m.chefe.golpe); if (m.eventos.some((e) => e.tipo === 'brecha')) b++; m.eventos.length = 0; }
+    for (let i = 0; i < 60 * 45; i++) { passo(m, robo(m)); m.chefe.vida = Math.max(m.chefe.vida, 200); if (m.chefe.golpe) usados.add(m.chefe.golpe); if (m.eventos.some((e) => e.tipo === 'brecha')) b++; m.eventos.length = 0; }
     assert.ok(b >= 2, `${id} ${JSON.stringify(h)}: brechas ${b}`); assert.ok(usados.has(id), id); assert.ok(usados.has(HEROIS[heroi].golpe));
   }));
 });
@@ -403,4 +403,16 @@ test('com tudo no máximo, a porta traz um coração', () => {
 });
 test('a descida sem fim termina para o robô bom, sem travar', () => {
   for (const s of [4000, 11919, 19838]) { const r = jogar('bom', s, [], { fundo: true }); assert.ok(!r.travou, 'travou na sala ' + r.sala); assert.ok(r.sala < 200); }
+});
+
+test('o aviso dos inimigos comuns começa folgado e encurta a cada andar', () => {
+  const a = B.corpo.aviso; assert.equal(a.length, 3); assert.ok(a[0] > a[1] && a[1] > a[2] && a[2] >= B.avisoMinimo);
+  for (const [sala, i] of [[2, 0], [7, 1], [12, 2], [17, 2]]) { const m = vazio([], sala); m.heroi.golpeT = 99; const e = pronto(m, 'corpo', 70, 0); e.ficha = true; for (let k = 0; k < 120 && e.est !== 'avisa'; k++) passo(m, { x: 0, y: 0 }); assert.equal(e.est, 'avisa'); assert.ok(Math.abs(e.t - a[i]) < 0.02, `sala ${sala}`); }
+});
+
+test('chefe encurralado na borda tropeça uma vez por sequência e volta a atacar', () => {
+  const m = criarMundo({ ...novaPartida(7), sala: 10 }, { ...LENDAS[0], heroi: 'damiao', poderes: [{ id: 'brasa', nivel: 3 }], habitos: { dist: 160, lado: 0, parado: 0 } }); m.heroi.vida = 99; m.heroi.golpeT = 999;
+  let tropecos = 0, golpes = 0, seguidos = 0, ant = '';
+  for (let i = 0; i < 60 * 30; i++) { const c = m.chefe; if (i > 120) { m.heroi.x = c.x - 60; m.heroi.y = c.y; if (c.est === 'passeia') c.x = B.arena.l - 24; } passo(m, { x: 0, y: 0 }); m.heroi.vida = 99; for (const e of m.eventos) if (e.tipo === 'tropeca') { tropecos++; seguidos++; } if (c.golpe && c.golpe !== ant) { golpes++; seguidos = 0; } ant = c.golpe; m.eventos.length = 0; assert.ok(seguidos <= 2, 'preso em tropeços'); }
+  assert.ok(tropecos >= 1); assert.ok(golpes >= 5, `só ${golpes} golpes`);
 });

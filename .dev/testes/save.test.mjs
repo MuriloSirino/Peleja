@@ -79,7 +79,7 @@ test('versão 3: o que a pessoa já levou a uma vitória continua aberto; o rest
   const velho = { nome: 'Damião do Curral', heroi: 'damiao', semente: 4, numero: 1, habitos: {}, marcos: [], poderes: [{ id: 'laco', nivel: 2 }, { id: 'espinho', nivel: 1 }, { id: 'pipa', nivel: 1 }] };
   const p = { ...novaPartida(8), sala: 7, poderes: [{ id: 'vela', nivel: 1 }] }; for (const k of ['fechados', 'promessas', 'feitos']) delete p[k];
   const { dados: d } = lerDados({ versao: 3, partida: p, linhagem: [velho], folhetos: [velho, { ...velho, numero: 2, heroi: 'zefa' }], proezas: {}, vistos: [], heroi: 'damiao', partidas: 5, vitorias: 2, melhorSala: 15, melhorPontos: 10 });
-  assert.deepEqual(Object.keys(d.proezas).sort(), ['curral', 'damiao', 'laco', 'pipa', 'quiteria', 'tiao', 'vela']);
+  assert.deepEqual(Object.keys(d.proezas).sort(), ['curral', 'damiao', 'espinho', 'laco', 'pipa', 'quiteria', 'tiao', 'vela']);
   assert.deepEqual(d.partida.fechados, [], 'a partida pela metade segue como estava'); assert.equal(d.partida.sala, 7);
   assert.equal(d.folhetos[0].titulo, 'A peleja de Damião com Donana da Noite Funda'); assert.equal(d.folhetos[1].contra, 'damiao'); assert.deepEqual(d.promessas, []);
   assert.ok(fechadosDe(d.proezas).includes('fita')); assert.ok(!fechadosDe(d.proezas).includes('laco'));
@@ -93,4 +93,10 @@ test('proezas e Promessas estranhas no save são ignoradas', () => {
 test('60 folhetos cheios cabem no save sem cortar nenhum', () => {
   const f = { ...camp, marcos: [], nome: 'Quitéria dos Ramos Ligeiros', titulo: 'A peleja de Quitéria com a Quitéria dos Ramos Ligeiros', contra: 'quiteria', promessas: 6, fundo: 120, poderes: Object.keys(PODERES).map((id) => ({ id, nivel: 3 })) };
   const c = caber({ ...dadosVazios(), folhetos: Array(80).fill(f), linhagem: [f, f, f] }); assert.equal(c.folhetos.length, MAX_FOLHETOS); assert.ok(Buffer.byteLength(JSON.stringify(c)) < LIMITE);
+});
+
+test('versão 4: o Chapéu volta a ser de todos e ninguém perde o Espinho', () => {
+  const { dados: d } = lerDados({ ...dadosVazios(), versao: 4, partidas: 3, partida: { ...novaPartida(8, false, 'zefa', ['chapeu', 'laco']), sala: 3 } });
+  assert.equal(d.proezas.espinho, 1); assert.deepEqual(d.partida.fechados, ['laco']); const f = fechadosDe(d.proezas); assert.ok(!f.includes('chapeu') && !f.includes('espinho'));
+  assert.ok(fechadosDe(dadosVazios().proezas).includes('espinho'), 'quem chega agora abre com a proeza');
 });

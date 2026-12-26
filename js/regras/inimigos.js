@@ -92,8 +92,8 @@ const PASSOS = {
         e.alvo = { x: e.x + Math.cos(a) * q, y: e.y + Math.sin(a) * q };
         prender(e.alvo, e.r);
         e.olha = Math.cos(a) >= 0 ? 1 : -1;
-        e.est = 'avisa'; e.t = n.aviso;
-        novoAviso(m, { forma: 'circulo', x: e.alvo.x, y: e.alvo.y, r: n.raioGolpe, t: n.aviso, dono: e.id, fonte: 'corpo', visual: 'garra' });
+        e.est = 'avisa'; e.t = n.aviso[m.grau - 1];
+        novoAviso(m, { forma: 'circulo', x: e.alvo.x, y: e.alvo.y, r: n.raioGolpe, t: e.t, dono: e.id, fonte: 'corpo', visual: 'garra' });
         return;
       }
       andar(e, angulo(e, h), n.vel * 1.25, dt);
