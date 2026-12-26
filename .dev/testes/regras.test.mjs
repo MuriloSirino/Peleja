@@ -261,7 +261,7 @@ test('linhagem: o mais novo no último andar, o anterior desce e usa só os pode
 test('vencer o chefe do Sertão devolve corações e abre as portas para a Mata', () => {
   const p = { ...novaPartida(5), sala: 5, vida: 2, poderes: [{ id: 'sino', nivel: 1 }] }, m = criarMundo(p, LENDAS[0]);
   m.heroi.vida = 2; rodar(m, B.chefe.entra + 0.2); m.heroi.vida = 2; m.chefe.vida = 1; m.chefe.aberto = true; ferirInimigo(m, m.chefe, 50); rodar(m, 2);
-  assert.equal(m.fase, 'portas'); assert.equal(m.fim, null); assert.equal(m.heroi.vida, 4); assert.equal(m.portas.length, 3);
+  assert.equal(m.fase, 'portas'); assert.equal(m.fim, null); assert.equal(m.heroi.vida, Math.min(5, 2 + B.chefe.cura)); assert.equal(m.portas.length, 3);
   m.escolha = m.portas[0]; const q = proximaSala(p, m); assert.equal(q.sala, 6); assert.deepEqual(q.marcos, [[{ id: 'sino', nivel: 1 }]]);
 });
 
