@@ -1,0 +1,102 @@
+@font-face { font-family: "Alfa Slab One"; src: url("fonte/alfa-slab-one.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Zilla Slab"; src: url("fonte/zilla-slab.woff2") format("woff2"); font-weight: 600; font-display: block; }
+:root { --papel: #efe0bd; --tinta: #1b1512; --heroi: #17608a; --perigo: #d5361f; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { position: fixed; inset: 0; overflow: hidden; background: var(--tinta); overscroll-behavior: none; }
+body, #mesa { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body { font: 600 15px/1.3 "Zilla Slab", Georgia, serif; color: var(--tinta); }
+h1, h2, b { font-family: "Alfa Slab One", Georgia, serif; font-weight: 400; }
+#mesa { position: absolute; inset: 0; overflow: hidden; perspective: 1500px; }
+#mesa > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+#folha { display: none !important; transform-origin: 0 50%; backface-visibility: hidden; box-shadow: 14px 0 0 var(--tinta); }
+#folha.vira { display: block !important; animation: vira .52s cubic-bezier(.5, .05, .7, .5) forwards; }
+@keyframes vira { to { transform: rotateY(-104deg) skewY(-3deg); } }
+#painel { pointer-events: none; }
+
+#polegar { position: absolute; left: 0; top: 0; width: 92px; height: 92px; margin: -46px 0 0 -46px; border: 3px dashed var(--tinta); border-radius: 50%; opacity: 0; pointer-events: none; }
+#polegar.on { opacity: .34; }
+#polegar i { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px; border-radius: 50%; background: var(--tinta); }
+
+/* papel recortado à mão */
+#letreiro, #cartao, #retomar b { background: var(--papel); border: 3px solid var(--tinta); clip-path: polygon(0 4%, 3% 0, 34% 3%, 68% 0, 98% 3%, 100% 9%, 99% 52%, 100% 95%, 96% 100%, 60% 97%, 25% 100%, 2% 97%, 0 90%, 1% 48%); }
+#letreiro { position: absolute; left: 50%; top: 74px; width: max-content; max-width: min(360px, calc(100% - 142px)); padding: 8px 16px 10px; text-align: center; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
+#letreiro.on { visibility: visible; animation: carimbo .16s steps(3) both; }
+#letreiro b { display: block; font-size: 17px; line-height: 1.15; text-wrap: balance; }
+#letreiro span { display: block; font-size: 14px; line-height: 1.2; margin-top: 2px; text-wrap: balance; }
+#letreiro.fusao { background: var(--perigo); color: var(--papel); }
+#letreiro.peleja { top: 63%; max-width: min(340px, calc(100% - 40px)); padding: 16px 22px 18px; background: var(--tinta); color: var(--papel); }
+#letreiro.peleja b { font-size: clamp(20px, 6.4vw, 28px); text-transform: uppercase; }
+@keyframes carimbo { from { transform: translateX(-50%) scale(1.35) rotate(-2deg); } }
+#cartao { position: absolute; left: 50%; bottom: 62px; width: min(340px, calc(100% - 28px)); padding: 9px 16px 11px; transform: translateX(-50%); visibility: hidden; text-align: center; pointer-events: none; }
+#cartao.on { visibility: visible; }
+#cartao b { font-size: 17px; margin-right: 6px; }
+#cartao small { font-size: 13px; }
+#cartao p { font-size: 15px; line-height: 1.2; text-wrap: balance; }
+#cartao p.fusao { color: #a81f0c; }
+
+#abertura { position: absolute; inset: 0; pointer-events: none; display: none; }
+#abertura.on { display: block; }
+#abertura h1 { position: absolute; left: 0; right: 0; top: max(15%, 106px); text-align: center; font-size: clamp(46px, min(18vw, 13.5vh), 92px); line-height: 1; letter-spacing: .01em; paint-order: stroke; -webkit-text-stroke: 9px var(--papel); }
+#abertura svg { position: absolute; left: 50%; top: 66%; width: 150px; margin-left: -75px; overflow: visible; }
+#abertura .traco { fill: none; stroke: var(--tinta); stroke-width: 4; stroke-dasharray: 9 7; }
+#abertura .ponta { fill: var(--tinta); }
+#abertura .dedo path { fill: var(--papel); stroke: var(--heroi); stroke-width: 5; stroke-linejoin: round; }
+#abertura .dedo { animation: dedo 1.5s steps(7) infinite; }
+@keyframes dedo { 0%, 12% { transform: none; } 70%, 100% { transform: translateX(78px); } }
+
+#retomar { position: absolute; inset: 0; display: none; place-items: center; background: rgba(27, 21, 18, .55); }
+#retomar.on { display: grid; }
+#retomar b { padding: 18px 26px; font-size: 20px; max-width: 80%; text-align: center; }
+
+#fim { position: absolute; inset: 0; display: none; padding: 14px 18px; background: var(--papel) repeating-linear-gradient(1deg, rgba(150, 115, 60, .1) 0 1px, transparent 1px 5px); }
+#fim.on { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(7px, 1.9vh, 18px); text-align: center; animation: chega .3s steps(5) both; }
+@keyframes chega { from { transform: translateY(100%); } }
+#fim::before { content: ""; position: absolute; inset: 0; border: 9px solid; border-image: repeating-linear-gradient(45deg, var(--tinta) 0 8px, var(--papel) 8px 13px) 9; pointer-events: none; }
+#fim h2 { font-size: clamp(24px, min(8vw, 5.6vh), 40px); line-height: 1.04; text-wrap: balance; max-width: 88%; }
+#fim .falta { font-size: clamp(15px, 2.2vh, 19px); max-width: 32ch; text-wrap: balance; }
+#fim .trilho { display: flex; gap: 11px; align-items: center; }
+#fim .trilho i { width: 15px; height: 15px; border-radius: 50%; border: 3px solid var(--tinta); }
+#fim .trilho i.foi { background: var(--tinta); }
+#fim .trilho i.aqui { background: var(--perigo); width: 21px; height: 21px; }
+#fim .trilho i:last-child { border-radius: 0; transform: rotate(45deg); }
+#fim blockquote { font: 400 clamp(15px, min(4.6vw, 2.7vh), 20px)/1.32 "Alfa Slab One", serif; padding: 8px 16px; border-left: 6px solid var(--perigo); border-right: 6px solid var(--perigo); text-align: center; }
+#fim blockquote cite { display: block; font: 600 14px/1.2 "Zilla Slab", serif; margin-top: 5px; }
+#fim .dica { max-width: 34ch; font-size: clamp(14px, 2vh, 17px); text-wrap: balance; }
+#fim .dica b { font-size: .95em; }
+#fim .pontos { font-size: 15px; }
+#fim .toque { font: 400 17px "Alfa Slab One", serif; background: var(--tinta); color: var(--papel); padding: 11px 22px 13px; clip-path: polygon(0 6%, 50% 0, 99% 5%, 100% 92%, 52% 100%, 1% 94%); opacity: .25; }
+#fim.pode .toque { opacity: 1; animation: bate 1s steps(2) infinite; }
+@keyframes bate { 50% { transform: scale(1.04); } }
+#fim .retrato { height: min(27vh, 56vw); min-height: 0; flex: 0 1 auto; }
+#fim .capa { width: auto; height: min(50vh, calc((100vw - 140px) * 1.366)); min-height: 0; flex: 0 1 auto; aspect-ratio: 300 / 410; box-shadow: 5px 6px 0 var(--tinta); }
+#fim.folheto .capa { animation: imprime .5s steps(6) .25s both; }
+@keyframes imprime { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 -9px -9px 0); } }
+#fim .texto { display: contents; }
+#fim.folheto h2 { font-size: clamp(18px, min(5.6vw, 3.2vh), 26px); }
+#fim.folheto blockquote { border-color: var(--heroi); }
+#fim .icones { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+#fim .icones canvas { width: 34px; height: 34px; border: 2.5px solid var(--tinta); }
+#fim .icones canvas.fusao { border-color: var(--perigo); }
+@media (max-height: 520px) and (orientation: portrait) {
+  #letreiro.peleja { top: auto; bottom: 60px; padding: 8px 18px 10px; }
+  #letreiro.peleja b { font-size: 18px; }
+  #fim .retrato { height: 21vh; } #fim .capa { height: 38vh; } #fim .icones canvas { width: 26px; height: 26px; } #fim blockquote { padding: 2px 10px; } #fim .pontos { display: none; } #fim .toque { padding: 7px 18px 9px; font-size: 15px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #fim.on { padding: 12px 74px; }
+  #fim .retrato { position: absolute; left: 4%; bottom: 8%; height: 46vh; } #fim h2 { font-size: 24px; } #fim blockquote { font-size: 15px; padding: 2px 12px; } #fim .toque { padding: 7px 18px 9px; font-size: 15px; }
+  #fim.folheto { flex-direction: row; gap: 26px; }
+  #fim.folheto .capa { height: 84vh; }
+  #fim.folheto .texto { display: flex; flex-direction: column; align-items: center; gap: 9px; max-width: 330px; }
+  #abertura h1 { top: 26px; font-size: 66px; }
+  #letreiro.peleja { top: auto; bottom: 14px; max-width: 440px; padding: 10px 24px 12px; }
+  #letreiro.peleja b { font-size: 21px; }
+  #cartao { left: auto; right: 12px; bottom: 58px; width: 196px; padding: 8px 12px 10px; transform: none; }
+  #cartao b { display: block; margin: 0; } #cartao p { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #folha.vira { animation: some .25s linear forwards; }
+  @keyframes some { to { opacity: 0; } }
+  #letreiro.on, #fim.on, #fim.pode .toque, #abertura .dedo { animation: none; }
+  #fim.folheto .capa { animation: none; }
+}

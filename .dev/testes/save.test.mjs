@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { lerDados, dadosVazios, caber, LIMITE, VERSAO, MAX_FOLHETOS } from '../../js/regras/salvar.js';
+import { novaPartida } from '../../js/regras/partida.js';
+import { LENDAS } from '../../js/regras/linhagem.js';
+import { criarPonte } from '../../js/ponte.js';
+import { ABERTURAS, FECHOS, quadra, versoDoRival } from '../../js/regras/versos.js';
+import { PODERES, FUSOES } from '../../js/regras/poderes.js';
+
+const camp = { ...LENDAS[0], lenda: false, nome: 'Zefa do Triz' };
+test('o que foi salvo volta igual', () => {
+  const d = { ...dadosVazios(), partida: { ...novaPartida(8), sala: 3, vida: 2, poderes: [{ id: 'sino', nivel: 2 }] }, linhagem: [camp], folhetos: [camp], vistos: ['corpo'], vitorias: 1 };
+  assert.deepEqual(lerDados(JSON.parse(JSON.stringify(d))).dados, d);
+});
+test('lixo não derruba o jogo', () => {
+  for (const x of [null, 5, 'a', [], {}, { versao: 'x' }, { versao: 1, partida: { semente: NaN }, linhagem: [null, 3, { nome: 1 }], folhetos: 'z', vistos: [1, {}] }, { versao: 1, partida: { semente: 1, sala: 99, vida: 5 } }, { versao: 1, partida: { semente: 1, sala: 2, vida: 0 } }]) {
+    const { dados } = lerDados(x); assert.equal(dados.versao, VERSAO); assert.equal(dados.partida, null); assert.deepEqual(dados.linhagem, []);
+  }
+  const { dados } = lerDados({ versao: 1, partida: { semente: 1, sala: 2, vida: 77, poderes: [{ id: '__proto__' }, { id: 'sino', nivel: 99 }, { id: 'sino' }] } });
+  assert.equal(dados.partida.vida, 5); assert.deepEqual(dados.partida.poderes, [{ id: 'sino', nivel: 3 }]);
+});
+test('migra a versão antiga e respeita a mais nova', () => {
+  assert.equal(lerDados({ campeao: camp }).dados.linhagem[0].nome, 'Zefa do Triz');
+  assert.equal(lerDados({ versao: VERSAO + 1 }).futuro, true);
+});
+test('a coleção nunca passa do limite', () => {
+  const grande = { ...camp, nome: 'ã'.repeat(40), poderes: Object.keys(PODERES).map((id) => ({ id, nivel: 3 })) };
+  const c = caber({ ...dadosVazios(), folhetos: Array(5000).fill(grande) });
+  assert.ok(c.folhetos.length <= MAX_FOLHETOS); assert.ok(Buffer.byteLength(JSON.stringify(c)) < LIMITE);
+});
+test('ponte: erro no load não vira save vazio', async () => {
+  let n = 0;
+  const p = criarPonte({ load: async () => { if (++n < 3) throw new Error('rede'); return { a: 1 }; } });
+  assert.deepEqual(await p.carregar(4000), { ok: true, dados: { a: 1 } });
+  assert.deepEqual(await criarPonte({ load: async () => { throw new Error('x'); } }).carregar(500), { ok: false });
+  assert.deepEqual(await criarPonte({ load: () => new Promise(() => {}) }).carregar(400), { ok: false });
+  assert.deepEqual(await criarPonte({ load: async () => null }).carregar(400), { ok: true, dados: null });
+});
+test('ponte: no máximo 2 saves por segundo, sempre com o último, e insiste se falhar', async () => {
+  const q = []; let falhar = true;
+  const p = criarPonte({ save: async (d) => { q.push([Date.now(), d.n]); if (falhar) { falhar = false; throw new Error('x'); } } });
+  for (let n = 1; n <= 20; n++) p.salvar({ n });
+  await new Promise((r) => setTimeout(r, 3200));
+  assert.equal(q[q.length - 1][1], 20); assert.ok(q.length <= 4); for (let i = 1; i < q.length; i++) assert.ok(q[i][0] - q[i - 1][0] >= 500);
+});
+test('ponte: start, score e complete na ordem, uma vez por partida', () => {
+  const l = [], p = criarPonte({ ready: () => l.push('ready'), start: () => l.push('start'), score: (n) => l.push(n), complete: () => l.push('fim') });
+  p.pronto(); p.pronto(); p.pontuar(3); p.comecar(); p.comecar(); p.pontuar(10); p.terminar(15); p.terminar(15); p.comecar();
+  assert.deepEqual(l, ['ready', 'start', 10, 15, 'fim', 'start']);
+});
+test('versos: há fecho para cada poder e fusão, e as rimas batem', () => {
+  for (const r of ['ao', 'ar']) {
+    const fim = r === 'ao' ? /ão[.:]$/ : /ar[.:]$/;
+    for (const a of ABERTURAS[r]) assert.match(a[1], fim);
+    for (const id of [...Object.keys(PODERES), ...Object.keys(FUSOES)]) assert.match(FECHOS[r][id][1], fim);
+  }
+  for (let s = 0; s < 50; s++) assert.equal(quadra({ ...camp, semente: s }).length, 4);
+  assert.match(versoDoRival({ ...camp, habitos: { dist: 95, lado: 0.9, parado: 0 } })[0], /direita/);
+});

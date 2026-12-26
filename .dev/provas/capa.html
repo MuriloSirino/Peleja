@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><style>@font-face{font-family:"Alfa Slab One";src:url(../../fonte/alfa-slab-one.woff2)}body{margin:0;background:#efe0bd}</style><script type="module">
+import { COR, gravar, poli, talho, bola, massa, estrela } from '../../js/desenho/tinta.js';
+import { zefa, cacto, sol } from '../../js/desenho/bonecos.js';
+import { criarSorteio } from '../../js/regras/sorteio.js';
+await document.fonts.load('20px "Alfa Slab One"'); const { papel: P, tinta: T, heroi: H, perigo: V } = COR, s = criarSorteio(4);
+const g = gravar({ x: 0, y: 0, l: 256, a: 256, res: 2, contorno: 0, torto: 0.7, falhas: 1, semente: 9, faz(c) {
+  c.fillStyle = P; c.fillRect(0, 0, 256, 256);
+  c.save(); c.translate(128, 122); sol(c, 78, 0); bola(c, 0, 0, 68, V); c.restore();
+  massa(c, [-30, 290, -20, 214, 50, 196, 110, 206, 170, 198, 240, 192, 290, 214, 290, 290], T);
+  for (let i = 0; i < 60; i++) { const x = s.entre(4, 246), y = s.entre(212, 252); talho(c, x, y, x + s.entre(9, 26), y + s.entre(-1, 1), 2, P); }
+  for (const [x, e, v] of [[18, 0.95, 0], [240, 1, 1]]) { c.save(); c.translate(x, 214); c.scale(e, e); cacto(c, v); c.restore(); }
+  for (const [x, v, o] of [[74, 1, { cor: H, golpe: 1 }], [186, -1, { cor: T, sombra: true, golpe: 0 }]]) {
+    const f = gravar({ x: -56, y: -120, l: 134, a: 132, res: 3, faz: (k) => zefa(k, o), falhas: false, torto: 0.3, contorno: 2.4 }), e = 1.38;
+    c.save(); c.translate(x, 232); c.scale(v * e, e); c.drawImage(f.img, f.x, f.y, f.l, f.a); c.restore();
+  }
+  estrela(c, 129, 166, 20, P, 9, 0.4); estrela(c, 129, 166, 15, T, 9, 0.4); estrela(c, 129, 166, 7, P, 9, 0.4);
+  c.fillStyle = T; c.font = '58px "Alfa Slab One"'; c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = P; c.lineWidth = 11; c.strokeText('Peleja', 128, 60); c.fillText('Peleja', 128, 60);
+  for (let i = 0; i < 20; i++) { const q = i * 13; poli(c, [q, 0, q + 13, 0, q + 6.5, 9], T); poli(c, [q, 256, q + 13, 256, q + 6.5, 247], T); poli(c, [0, q, 0, q + 13, 9, q + 6.5], T); poli(c, [256, q, 256, q + 13, 247, q + 6.5], T); }
+} });
+document.body.append(g.img); document.title = 'pronta';
+</script>

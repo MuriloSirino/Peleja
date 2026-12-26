@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#efe0bd"><script type=module>
+import {gravar,carimbar,tela,pincel} from '../../js/desenho/tinta.js'; import * as b from '../../js/desenho/bonecos.js';
+const c=tela(1400,2300);document.body.append(c);const k=pincel(c);k.fillStyle='#efe0bd';k.fillRect(0,0,1400,2300);
+let x=100,y=215;const t=performance.now();const por=(f,l=110,a=125,e=1.9)=>{const s=gravar({x:-l/2,y:-a+12,l,a,res:3,faz:f,semente:x+y});carimbar(k,s,x,y,e);x+=l*e*.92;if(x>1330){x=100;y+=215}};
+const H='#17608a',T='#1b1512';
+for(const o of [{},{respira:1},{passo:0},{passo:1},{passo:2},{passo:3},{golpe:0},{golpe:1},{golpe:2},{dor:true},{semChapeu:true}])por(c=>b.zefa(c,{cor:H,...o}));
+for(const o of [{},{passo:0},{golpe:1},{cansada:true},{passo:2,saco:true}])por(c=>b.zefa(c,{cor:T,sombra:true,...o}),110,130);
+for(const o of [{pose:'anda',q:0},{pose:'anda',q:1},{pose:'arma'},{pose:'pula'},{pose:'cai'}])por(c=>b.corpo(c,o),70,90);por(c=>b.ossos(c,0),70,60);por(c=>b.ossos(c,1),70,60);
+for(const o of [{pose:'anda',q:0},{pose:'cava',q:1},{pose:'corre',q:0},{pose:'corre',q:1},{pose:'tonta',q:1}])por(c=>b.mula(c,o),110,110);
+for(const o of [{pose:'voa',q:0},{pose:'voa',q:2},{pose:'mergulha'},{pose:'chao'}])por(c=>{c.translate(0,o.pose=='chao'?0:-30);b.carcara(c,o)},90,80);
+for(const o of [{pose:'monte'},{pose:'chocalho',q:0},{pose:'chocalho',q:1},{pose:'bote'},{pose:'fora'}])por(c=>b.cascavel(c,o),90,75);
+for(const o of [{pose:'anda',q:0},{pose:'mira',q:1}])por(c=>b.jagunco(c,o),100,100);
+por(c=>b.cacto(c,0),70,115);por(c=>b.cacto(c,1),70,115);por(c=>b.caveiraBoi(c),70,60);por(c=>b.porta(c,b.ICONES.brasa,'FUSÃO'),90,130);por(c=>b.porta(c,b.ICONES.sino,null),90,130);
+for(const i in b.ICONES)por(c=>{c.translate(0,-22);b.ICONES[i](c)},52,52);
+por(c=>{c.translate(0,-60);b.sol(c,40,0)},140,140);
+document.title='ok '+(performance.now()-t|0);
+</script>

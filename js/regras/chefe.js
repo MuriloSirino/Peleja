@@ -1,0 +1,277 @@
+// @ts-check
+// O chefe é um campeão da pessoa: luta com os poderes e os hábitos dela.
+import { B } from './balanco.js';
+import { dist, angulo, ateBorda, prender, limitar } from './conta.js';
+import { evento, novoAviso, novoTiro, novoFogo, novoInimigo, ferirHeroi, raspou } from './acoes.js';
+import { resumir } from './poderes.js';
+import { fraquezaDe } from './linhagem.js';
+import { prever } from './inimigos.js';
+
+/** @typedef {import('./acoes.js').Mundo} Mundo @typedef {import('./acoes.js').Inimigo} Inimigo */
+
+/** @param {Mundo} m */
+export function criarChefe(m) {
+  const c = B.chefe, camp = m.campeao;
+  const { nivel, fusao, soma } = resumir(camp.poderes);
+  const niveis = Object.values(soma).reduce((a, b) => a + b, 0);
+  const vida = Math.min(c.vidaMaxima, c.vida + niveis * c.vidaPorNivel);
+  const golpes = Object.keys(nivel);
+  for (const f in fusao) if (fusao[f]) golpes.push(f);
+  const e = {
+    id: ++m.proximoId, tipo: 'chefe', x: B.arena.l / 2, y: 130, r: c.raio, vida, vidaTotal: vida,
+    est: 'entra', t: c.entra, espera: 0, tonto: 0, enc: false, ang: Math.PI / 2, olha: -1, kx: 0, ky: 0,
+    ficha: false, imune: {}, morto: false, dor: 0, anda: false, alvo: { x: 0, y: 0 },
+    nivel, golpes, fila: /** @type {string[]} */ ([]), saco: /** @type {string[]} */ ([]), aberto: false, golpe: '',
+    fase: /** @type {any} */ (null), fraqueza: fraquezaDe(camp.habitos), chamou: 0, bravo: false, tropecou: false,
+    prefere: limitar(camp.habitos.dist, c.distMin, c.distMax), lado: camp.habitos.lado,
+  };
+  m.inimigos.push(e);
+  m.chefe = e;
+  evento(m, 'chefeEntra', { x: e.x, y: e.y });
+  return e;
+}
+
+/** @param {Mundo} m @param {Inimigo} e */
+function montarFila(m, e) {
+  const n = B.chefe.sequencia[e.bravo ? 1 : 0];
+  e.fila = ['talho'];
+  while (e.fila.length < n) {
+    if (!e.saco.length) e.saco = m.sorte.embaralhar(e.golpes);
+    e.fila.push(e.saco.pop() || 'talho');
+  }
+  e.fila = m.sorte.embaralhar(e.fila);
+}
+
+/** Mira onde o herói vai estar: andar reto não basta. @param {Mundo} m @param {Inimigo} e */
+const mira = (m, e) => angulo(e, prever(m, B.chefe.antecipa));
+
+/** Alcance em que cada golpe começa: ele se aproxima até aqui, sempre à vista. */
+const CHEGA = /** @type {Record<string, number>} */ ({ talho: 92, sino: 105, contas: 130 });
+
+/**
+ * Cada golpe prepara (aviso) e depois age. "fase" guarda o que falta fazer.
+ * @type {Record<string, (m:Mundo, e:Inimigo) => void>}
+ */
+const GOLPES = {
+  talho(m, e) { talho(m, e, B.chefe.aviso, e.bravo); },
+  brasa(m, e) { corrida(m, e, 1, true); },
+  raspao(m, e) { corrida(m, e, e.bravo ? 3 : 2, false); },
+  buscape(m, e) {
+    const n = 2 + Math.min(3, e.nivel.buscape || 1), a = mira(m, e), q = B.chefe.foguete;
+    const angs = Array.from({ length: n }, (_, i) => a + (i - (n - 1) / 2) * 0.36);
+    for (const g of angs) linhaCurta(m, e, g, 210, 14, 'foguete');
+    e.fase = { t: B.chefe.aviso, fim: 0.3, faz: () => { for (const g of angs) tiro(m, e, g, q.vel, q.raio, 'foguete', 'buscape'); } };
+  },
+  redemoinho(m, e) {
+    const q = B.chefe.redemoinho, p = prever(m, 0.3);
+    novoAviso(m, { forma: 'circulo', x: p.x, y: p.y, r: q.raio, t: q.aviso, dono: e.id, fonte: 'redemoinho', visual: 'vento', puxa: q.puxa });
+    e.fase = { t: q.aviso, fim: 0.3 };
+  },
+  amolado(m, e) {
+    const q = B.chefe.corte, a = mira(m, e);
+    e.ang = a;
+    const f = ateBorda(e.x, e.y, a);
+    novoAviso(m, { forma: 'faixa', x: e.x, y: e.y, x2: f.x, y2: f.y, larg: q.larg, t: q.aviso, dono: e.id, fonte: 'amolado', visual: 'corte' });
+    e.fase = { t: q.aviso, fim: 0.35, faz: () => { evento(m, 'corte', { x: e.x, y: e.y, x2: f.x, y2: f.y, larg: q.larg, fonte: 'chefe' }); } };
+  },
+  chapeu(m, e) {
+    const q = B.chefe.chapeu, a = mira(m, e);
+    linhaCurta(m, e, a, 260, 30, 'chapeu');
+    e.fase = {
+      t: B.chefe.aviso, fim: 0.7,
+      faz: () => novoTiro(m, { x: e.x, y: e.y, vx: Math.cos(a) * q.vel, vy: Math.sin(a) * q.vel, r: q.raio, vida: q.dura, mal: true, visual: 'chapeu', fonte: 'chapeu', avisou: B.chefe.aviso, voltaPara: e, freio: q.vel / (q.dura / 2) }),
+    };
+  },
+  terco(m, e) {
+    const q = B.chefe.contas, n = q.quantas[Math.min(2, (e.nivel.terco || 1) - 1)], a0 = m.sorte.entre(0, 1);
+    const angs = Array.from({ length: n }, (_, i) => a0 + (i / n) * Math.PI * 2);
+    for (const g of angs) linhaCurta(m, e, g, 74, 10, 'conta');
+    e.fase = { t: B.chefe.aviso, fim: 0.3, faz: () => { for (const g of angs) tiro(m, e, g, q.vel, q.raio, 'conta', 'terco'); } };
+  },
+  sino(m, e) {
+    const q = B.chefe.sino;
+    novoAviso(m, { forma: 'circulo', x: e.x, y: e.y, r: q.raio, t: q.aviso, dono: e.id, fonte: 'sino', visual: 'sino' });
+    e.fase = {
+      t: q.aviso, fim: 0.3,
+      faz: () => {
+        evento(m, 'sinoChefe', { x: e.x, y: e.y, r: q.raio });
+        if ((e.nivel.sino || 1) < 2) return;
+        novoAviso(m, { forma: 'anel', x: e.x, y: e.y, r1: q.raio, r: q.fora, t: q.aviso, dono: e.id, fonte: 'sino', visual: 'sino' });
+        e.fase = { t: q.aviso, fim: 0.3, faz: () => evento(m, 'sinoChefe', { x: e.x, y: e.y, r: q.fora }) };
+      },
+    };
+  },
+  boitata(m, e) {
+    const q = B.chefe.cobra;
+    novoAviso(m, { forma: 'circulo', x: e.x, y: e.y, r: 34, t: q.aviso, dono: e.id, fonte: 'boitata', visual: 'pavio' });
+    e.fase = { t: q.aviso, fim: 0.4, faz: () => { m.cobras.push({ x: e.x, y: e.y, ang: angulo(e, m.heroi), t: q.dura, rastro: 0, gomos: [] }); } };
+  },
+  cortavento(m, e) {
+    const q = B.chefe.vento, h = m.heroi, a = m.sorte.entre(0, Math.PI);
+    for (const v of [0, 1]) {
+      const ang = a + v * Math.PI / 2, f = ateBorda(h.x, h.y, ang), g = ateBorda(h.x, h.y, ang + Math.PI);
+      novoAviso(m, { forma: 'faixa', x: g.x, y: g.y, x2: f.x, y2: f.y, larg: q.larg, t: q.aviso, dono: e.id, fonte: 'cortavento', visual: 'corte' });
+      setar(e, g, f);
+    }
+    const cortes = e.cortes.splice(0);
+    e.fase = { t: q.aviso, fim: 0.35, faz: () => { for (const [g, f] of cortes) evento(m, 'corte', { x: g.x, y: g.y, x2: f.x, y2: f.y, larg: q.larg, fonte: 'chefe' }); } };
+  },
+};
+
+/** Facão largo; bravo, emenda um segundo golpe. @param {Mundo} m @param {Inimigo} e @param {number} aviso @param {boolean} emenda */
+function talho(m, e, aviso, emenda) {
+  const q = B.chefe.talho, a = mira(m, e);
+  e.ang = a;
+  novoAviso(m, { forma: 'arco', x: e.x, y: e.y, r: q.raio, ang: a, abre: q.abertura, t: aviso, dono: e.id, fonte: 'talho', visual: 'talho' });
+  e.fase = {
+    t: aviso, fim: emenda ? 0.05 : 0.3,
+    faz: () => evento(m, 'talho', { x: e.x, y: e.y, ang: a, r: q.raio }),
+    depois: emenda ? () => talho(m, e, q.segundo, false) : null,
+  };
+}
+
+/** @param {Inimigo} e @param {any} g @param {any} f */
+function setar(e, g, f) { (e.cortes = e.cortes || []).push([g, f]); }
+
+/** @param {Mundo} m @param {Inimigo} e @param {number} ang @param {number} comp @param {number} larg @param {string} visual */
+function linhaCurta(m, e, ang, comp, larg, visual) {
+  novoAviso(m, { forma: 'faixa', x: e.x, y: e.y, x2: e.x + Math.cos(ang) * comp, y2: e.y + Math.sin(ang) * comp, larg, t: B.chefe.aviso, dano: false, dono: e.id, fonte: visual, visual: 'seta' });
+}
+
+/** @param {Mundo} m @param {Inimigo} e @param {number} ang @param {number} vel @param {number} r @param {string} visual @param {string} fonte */
+function tiro(m, e, ang, vel, r, visual, fonte) {
+  novoTiro(m, { x: e.x, y: e.y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, r, mal: true, visual, fonte, avisou: B.chefe.aviso, vida: 3 });
+}
+
+/** Risca a linha, corre por ela e talvez repita. @param {Mundo} m @param {Inimigo} e @param {number} vezes @param {boolean} fogo */
+function corrida(m, e, vezes, fogo) {
+  const q = B.chefe.corrida, a = mira(m, e);
+  e.ang = a;
+  const lim = ateBorda(e.x, e.y, a, e.r + 4);
+  const comp = Math.min(Math.hypot(lim.x - e.x, lim.y - e.y), dist(e, m.heroi) + 130);
+  const f = { x: e.x + Math.cos(a) * comp, y: e.y + Math.sin(a) * comp };
+  const de = { x: e.x, y: e.y };
+  novoAviso(m, { forma: 'faixa', x: e.x, y: e.y, x2: f.x, y2: f.y, larg: q.larg, t: B.chefe.aviso, dano: false, dono: e.id, fonte: fogo ? 'brasa' : 'raspao', visual: 'linha' });
+  e.fase = {
+    t: B.chefe.aviso, fim: comp / q.vel + 0.12,
+    faz: () => { e.corre = { ang: a, falta: comp, rastro: 0, fogo, perto: 999, raspou: false, de }; evento(m, 'dispara', { x: e.x, y: e.y }); },
+    depois: vezes > 1 ? () => corrida(m, e, vezes - 1, fogo) : null,
+  };
+}
+
+/** @param {Mundo} m @param {Inimigo} e @param {number} dt */
+export function passoChefe(m, e, dt) {
+  const c = B.chefe, h = m.heroi;
+  e.dor = Math.max(0, e.dor - dt);
+  e.anda = false;
+  if (e.morto) return;
+  if (e.est !== 'corre') e.olha = h.x > e.x ? 1 : -1;
+
+  if (e.est === 'entra') {
+    e.t -= dt;
+    e.y = Math.min(235, e.y + 62 * dt); e.anda = true;
+    if (e.t <= 0) { e.est = 'passeia'; e.t = 0.6; montarFila(m, e); }
+    return;
+  }
+  if (!e.bravo && e.vida < e.vidaTotal * c.bravo) { e.bravo = true; evento(m, 'bravo', { x: e.x, y: e.y }); }
+  // chama assombrações para a roda (é o que mantém o Sino e as brasas úteis na luta)
+  if (e.chamou < c.chama.length && e.vida < e.vidaTotal * c.chama[e.chamou]) {
+    e.chamou++;
+    for (let i = 0; i < c.chamados; i++) m.nascer('corpo', false);
+  }
+
+  if (e.corre) {
+    const r = e.corre, q = c.corrida, p = Math.min(r.falta, q.vel * dt);
+    e.x += Math.cos(r.ang) * p; e.y += Math.sin(r.ang) * p;
+    r.falta -= p; r.rastro += p; e.anda = true;
+    if (r.fogo && r.rastro > 24) { r.rastro = 0; novoFogo(m, e.x, e.y, q.fogo, true, { fonte: 'brasa', avisou: c.aviso }); }
+    const d = dist(e, h);
+    if (d < e.r + h.r - 2) { ferirHeroi(m, 'corrida', c.aviso, r.de); r.raspou = true; }
+    if (d > r.perto && !r.raspou && r.perto < e.r + h.r + B.poderes.raspao.margem) { r.raspou = true; raspou(m, e); }
+    r.perto = Math.min(r.perto, d);
+    if (r.falta <= 0) e.corre = null;
+  }
+
+  if (e.est === 'golpe') {
+    const f = e.fase;
+    if (f.t > 0) {
+      f.t -= dt;
+      if (f.t <= 0 && f.faz) f.faz();
+      return;
+    }
+    f.fim -= dt;
+    if (f.fim > 0) return;
+    if (f.depois) { f.depois(); return; }
+    e.fase = null; e.golpe = '';
+    if (e.fraqueza === 'perto' && e.ultimo === 'talho' && e.fila.length > 0) {
+      // ponto fraco de quem luta colado: perde o equilíbrio depois do facão
+      abrir(m, e, c.fraqueza.perto, false);
+      return;
+    }
+    proximo(e);
+    return;
+  }
+
+  if (e.est === 'brecha') {
+    e.t -= dt;
+    if (e.t <= 0) {
+      e.aberto = false; e.est = 'passeia'; e.t = c.passeio[e.bravo ? 1 : 0];
+      if (!e.fila.length) montarFila(m, e);
+      evento(m, 'fecha', { x: e.x, y: e.y });
+    }
+    return;
+  }
+
+  if (e.est === 'foge') {
+    // hábito de fuga: corre sempre para o mesmo lado antes de cansar
+    e.t -= dt;
+    const a = Math.atan2(e.y > h.y ? 0.35 : -0.35, e.lado >= 0 ? 1 : -1);
+    // nunca foge para fora da tela: a brecha tem de ser vista
+    if (Math.abs(e.x + Math.cos(a) * 9 - h.x) < Math.max(c.fogeAte, Math.abs(e.x - h.x))) { e.x += Math.cos(a) * c.vel * 1.7 * dt; e.y += Math.sin(a) * c.vel * 1.7 * dt; }
+    e.anda = true;
+    prender(e, e.r + 2);
+    const naFrente = (h.x - e.x) * (e.lado >= 0 ? 1 : -1) > 0 && dist(e, h) < c.fraqueza.ladoDist;
+    if (e.fraqueza === 'lado' && naFrente) { evento(m, 'tropeca', { x: e.x, y: e.y }); abrir(m, e, c.brecha * c.fraqueza.lado, true); return; }
+    if (e.t <= 0) abrir(m, e, c.brecha + (e.fraqueza === 'parado' ? c.fraqueza.parado : 0), true);
+    return;
+  }
+
+  // passeia: procura a distância em que a pessoa gostava de lutar
+  e.t -= dt;
+  const g = e.fila[e.fila.length - 1] || 'talho';
+  const quer = CHEGA[g] ? Math.min(CHEGA[g], e.prefere) : e.prefere;
+  const d = dist(e, h), a = angulo(e, h);
+  const v = c.vel * (e.bravo ? 1.2 : 1) * (e.t < 0 ? 1.7 : 1);
+  const naBorda = e.x < c.fraqueza.borda || e.y < c.fraqueza.borda || e.x > B.arena.l - c.fraqueza.borda || e.y > B.arena.a - c.fraqueza.borda;
+  if (e.fraqueza === 'longe' && naBorda && d < 95) { evento(m, 'tropeca', { x: e.x, y: e.y }); abrir(m, e, c.brecha, false); return; }
+  let ax = 0, ay = 0;
+  if (d > quer + 12) { ax += Math.cos(a); ay += Math.sin(a); }
+  else if (d < quer - 20) { ax -= Math.cos(a); ay -= Math.sin(a); }
+  const giro = e.lado >= 0 ? 1 : -1;
+  ax += Math.cos(a + giro * Math.PI / 2) * 0.7; ay += Math.sin(a + giro * Math.PI / 2) * 0.7;
+  const q = Math.hypot(ax, ay) || 1;
+  e.x += (ax / q) * v * dt; e.y += (ay / q) * v * dt;
+  e.anda = true;
+  prender(e, e.r + 2);
+  const pronto = Math.abs(h.x - e.x) < B.campo.x && Math.abs(h.y - e.y) < B.campo.y && d < (CHEGA[g] || 999) + 25;
+  if (e.t <= 0 && pronto) {
+    e.fila.pop();
+    e.ultimo = g; e.golpe = g; e.est = 'golpe';
+    GOLPES[g](m, e);
+  }
+}
+
+/** @param {Inimigo} e */
+function proximo(e) {
+  if (e.fila.length) { e.est = 'passeia'; e.t = c2(e); return; }
+  e.est = 'foge'; e.t = 0.55;
+}
+/** @param {Inimigo} e */
+const c2 = (e) => B.chefe.passeio[e.bravo ? 1 : 0] * 0.6;
+
+/** Abre a guarda. @param {Mundo} m @param {Inimigo} e @param {number} t @param {boolean} fimDeSequencia */
+function abrir(m, e, t, fimDeSequencia) {
+  e.est = 'brecha'; e.t = t; e.aberto = true; e.fase = null; e.corre = null;
+  if (fimDeSequencia) e.fila.length = 0;
+  evento(m, 'brecha', { x: e.x, y: e.y, t });
+}

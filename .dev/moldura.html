@@ -1,0 +1,23 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peleja no Playloop de mentira</title>
+<style>body{margin:0;background:#333;color:#eee;font:14px system-ui;display:flex;flex-wrap:wrap;gap:16px;padding:12px}#tela{position:relative;background:#000;flex:none}iframe{border:0;width:100%;height:100%;display:block}#tela b{position:absolute;top:0;background:#0af5;border:1px dashed #0af;pointer-events:none;display:none}#tela.zonas b{display:block}#e{left:0;width:64px;height:104px}#d{right:0;width:64px;height:64px}aside{width:260px}button,select{font:inherit;padding:6px 10px;margin:3px 2px}pre{height:260px;overflow:auto;background:#111;padding:8px;white-space:pre-wrap;font-size:12px}</style>
+<div id="tela"><b id="e"></b><b id="d"></b></div>
+<aside><button id="pausa">Pausar</button><button id="som">Ligar som</button><button id="gira">Girar</button><button id="recarrega">Recarregar</button><button id="zonas">Mostrar cantos reservados</button><button id="apaga">Apagar save</button>
+<br><select id="tam"><option>390x844<option>320x440<option>360x640<option>412x915<option>430x930</select>
+<p><label><input type="checkbox" id="fs"> save falha</label> <label><input type="checkbox" id="fl"> load falha</label> <label><input type="checkbox" id="np"> nasce pausado</label></p><pre id="log"></pre></aside>
+<script>
+const $=i=>document.getElementById(i),q=new URLSearchParams(location.search);let quadro,pausado=false,mudo=true,save=null,gira=false;window.registro=[];
+const chave='peleja-save-de-teste';try{save=localStorage.getItem(chave)}catch{}
+const manda=m=>quadro.contentWindow.postMessage({moldura:1,...m},'*');
+const anota=(t,d)=>{registro.push([t,d,performance.now()]);if(t!=='score'||registro.length%5===0)$('log').textContent=(t+' '+(d===undefined?'':String(d).slice(0,120)))+'\n'+$('log').textContent.slice(0,4000)};
+function mede(){let[l,a]=$('tam').value.split('x').map(Number);if(gira)[l,a]=a>700?[Math.max(740,a),360]:[a,l];$('tela').style.cssText=`width:${l}px;height:${a}px`}
+function abre(){quadro&&quadro.remove();quadro=document.createElement('iframe');quadro.setAttribute('sandbox','allow-scripts');quadro.src='/jogo/index.html';$('tela').append(quadro);pausado=$('np').checked;rot()}
+function rot(){$('pausa').textContent=pausado?'Voltar':'Pausar';$('som').textContent=mudo?'Ligar som':'Desligar som'}
+addEventListener('message',e=>{const m=e.data;if(!m||m.peleja!==1||e.source!==quadro.contentWindow)return;
+ if(m.tipo==='ouve'){if(pausado)manda({tipo:'pause'});return}
+ if(m.tipo==='save'){anota('save',m.dado.length+' bytes'+($('fs').checked?' (falhou)':''));if($('fs').checked)return manda({id:m.id,erro:'falha simulada'});save=m.dado;try{localStorage.setItem(chave,save)}catch{}return manda({id:m.id})}
+ if(m.tipo==='load'){anota('load',$('fl').checked?'(falhou)':save?'com dados':'vazio');return $('fl').checked?manda({id:m.id,erro:'falha simulada'}):manda({id:m.id,dado:save})}
+ anota(m.tipo,m.dado)});
+$('pausa').onclick=()=>{pausado=!pausado;manda({tipo:pausado?'pause':'resume'});rot()};$('som').onclick=()=>{mudo=!mudo;manda({tipo:'mute',dado:mudo});rot()};
+$('gira').onclick=()=>{gira=!gira;mede()};$('tam').onchange=mede;$('recarrega').onclick=abre;$('zonas').onclick=()=>$('tela').classList.toggle('zonas');$('apaga').onclick=()=>{save=null;localStorage.removeItem(chave);abre()};
+if(q.get('np'))$('np').checked=true;if(q.get('fl'))$('fl').checked=true;mede();abre();
+</script></html>
