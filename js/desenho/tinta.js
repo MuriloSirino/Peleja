@@ -3,7 +3,13 @@
 // Durante a partida o jogo só copia essas imagens.
 import { criarSorteio } from '../regras/sorteio.js';
 
-export const COR = { papel: '#efe0bd', tinta: '#1b1512', heroi: '#17608a', perigo: '#d5361f', apagado: '#b9a988' };
+export const COR = { papel: '#efe0bd', tinta: '#1b1512', heroi: '#17608a', vida: '#d5361f', apagado: '#b9a988' };
+/** A cor do perigo muda com o andar: vermelho no Sertão, verde amarelado na Mata (longe do azul do herói). */
+const PERIGOS = ['#d5361f', '#4d8400'];
+/** Quem importa "perigo" enxerga sempre a cor do andar em uso. */
+export let perigo = PERIGOS[0], andarDaCor = 1;
+/** @param {number} andar */
+export function usarCor(andar) { andarDaCor = andar; perigo = PERIGOS[andar - 1] || PERIGOS[0]; return perigo; }
 
 const N = 256;
 /** Ruído suave que se repete a cada 256 pontos. @param {number} semente @param {number} celula */

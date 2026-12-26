@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#efe0bd"><script type=module>
+import {gravar,carimbar,tela,pincel,usarCor} from '../../js/desenho/tinta.js'; import * as b from '../../js/desenho/bonecos.js'; import * as m from '../../js/desenho/mata.js'; import {damiao} from '../../js/desenho/damiao.js';
+const c=tela(1400,1750);document.body.append(c);const k=pincel(c);k.fillStyle='#efe0bd';k.fillRect(0,0,1400,1750);usarCor(2);
+let x=100,y=215;const por=(f,l=110,a=125,e=1.9)=>{const s=gravar({x:-l/2,y:-a+12,l,a,res:3,faz:f,semente:x+y});if(x+l*e/2>1395){x=100;y+=232}carimbar(k,s,x,y,e);x+=l*e*.92};
+const H='#17608a',T='#1b1512';
+for(const o of [{},{passo:0},{passo:1},{passo:2},{golpe:0},{golpe:1},{golpe:2},{dor:true},{semChapeu:true}])por(c=>damiao(c,{cor:H,...o}),90,125);
+for(const o of [{},{passo:0},{golpe:0},{cansada:true},{passo:2,saco:true}])por(c=>damiao(c,{cor:T,sombra:true,...o}),100,130);
+por(c=>b.zefa(c,{cor:H}),90,125);por(c=>b.zefa(c,{cor:T,sombra:true}),100,130);
+for(const o of [{pose:'moita'},{pose:'arma',q:0},{pose:'arma',q:1},{pose:'fora',q:1}])por(c=>m.curupira(c,o),70,105);por(c=>{c.translate(0,-20);m.pegada(c)},40,50);
+for(const o of [{pose:'anda',q:0},{pose:'anda',q:1},{pose:'apita',q:1}])por(c=>m.caipora(c,o),90,112);
+for(const o of [{pose:'anda',q:0},{pose:'arma'},{pose:'boca',q:0}])por(c=>m.mapinguari(c,o),130,145,1.55);
+for(const o of [{pose:'pula',q:0},{pose:'pula',q:1},{pose:'gira',q:0},{pose:'ri'}])por(c=>m.saci(c,o),74,115);
+por(c=>m.alma(c,H,0),40,55);por(c=>m.alma(c,usarCor(2),1),40,55);por(c=>m.vela(c,0,H),40,55);por(c=>m.balao(c,H),44,60);por(c=>m.estaca(c,H),36,50);por(c=>m.arvore(c,0),90,130);por(c=>m.samambaia(c),96,60);
+for(const i in b.ICONES)por(c=>{c.translate(0,-22);b.ICONES[i](c)},52,52);
+document.title='ok';
+</script>

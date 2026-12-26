@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { abrirNavegador, abrirJogo } from '../piloto.mjs';
 import { dadosVazios } from '../../js/regras/salvar.js';
+import { chefeDoAndar } from '../../js/regras/linhagem.js';
 import { novaPartida } from '../../js/regras/partida.js';
 
 const pasta = process.argv[2]; if (pasta) mkdirSync(pasta, { recursive: true });
@@ -15,6 +16,7 @@ const nomes = (r) => r.map((x) => x[0]);
 const TELAS = [[320, 440], [360, 640], [390, 844], [430, 930], [740, 360]];
 const terminou = (j, t = 40000) => j.pag.waitForFunction(() => registro.some((r) => r[0] === 'complete'), null, { timeout: t });
 const estado = (j) => j.ver(() => ({ e: __peleja.estado, sala: __peleja.mundo.sala, t: __peleja.mundo.tempo, vida: __peleja.mundo.heroi.vida, x: __peleja.mundo.heroi.x, y: __peleja.mundo.heroi.y }));
+const quaseVencer = (j) => j.ver(() => { const m = __peleja.mundo, c = m.chefe; m.heroi.vida = 5; c.vida = 1; c.x = m.heroi.x + 40; c.y = m.heroi.y; c.est = 'passeia'; });
 const sozinho = async (j) => { assert.deepEqual(j.erros, []); await j.fechar(); };
 
 /** Nada escrito pode sair da tela nem entrar nos cantos do Playloop. */
@@ -106,11 +108,34 @@ const TESTES = {
     await j.f.waitForSelector('#fim.pode', { timeout: 6000 }); assert.equal(await j.pag.evaluate(() => JSON.parse(save).partida), null, 'partida encerrada no save');
     await j.tocar(); await j.pag.waitForTimeout(500); const r = nomes(await j.registro()).filter((x) => x === 'start' || x === 'complete'); assert.deepEqual(r, ['start', 'complete', 'start']); const e = await estado(j); assert.equal(e.e, 'jogo'); assert.equal(e.sala, 1); await sozinho(j);
   },
-  async 'vencer: folheto, linhagem e o campeão como próximo chefe'() {
-    const j = await abrirJogo(amb, { save: save(5, [['raspao', 2], ['amolado', 1], ['brasa', 1]]) }); await j.pronto(); await j.tocar(); await j.ver(() => { __peleja.mundo.heroi.vida = 5; __peleja.mundo.chefe.vida = 1; __peleja.mundo.chefe.x = __peleja.mundo.heroi.x + 40; __peleja.mundo.chefe.y = __peleja.mundo.heroi.y; __peleja.mundo.chefe.est = 'passeia'; });
-    await terminou(j); await j.f.waitForSelector('#fim.folheto.pode', { timeout: 8000 });
-    const g = await j.pag.evaluate(() => JSON.parse(save)); assert.equal(g.linhagem[0].nome, 'Zefa Corta-Vento'); assert.equal(g.folhetos.length, 1); assert.equal(g.partida, null);
-    await j.tocar(); await j.pag.waitForTimeout(300); assert.equal(await j.ver(() => __peleja.mundo.campeao.nome), 'Zefa Corta-Vento'); await sozinho(j);
+  async 'vencer os dois andares: folheto, e o campeão passa a guardar a Mata'() {
+    const j = await abrirJogo(amb, { save: save(10, [['raspao', 2], ['amolado', 1], ['brasa', 1]]) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
+    await terminou(j); await j.f.waitForSelector('#fim.folheto.pode', { timeout: 15000 });
+    const g = await j.pag.evaluate(() => JSON.parse(save)); assert.equal(g.linhagem.length, 1); assert.equal(g.folhetos.length, 1); assert.equal(g.partida, null);
+    assert.equal(chefeDoAndar(g.linhagem, 2).nome, g.linhagem[0].nome);
+    await j.tocar(); await j.pag.waitForTimeout(400); const e = await j.ver(() => [__peleja.estado, __peleja.mundo.sala, __peleja.mundo.campeao.nome, getComputedStyle(document.documentElement).getPropertyValue('--perigo').trim()]);
+    assert.deepEqual(e, ['jogo', 1, chefeDoAndar(g.linhagem, 1).nome, '#d5361f']); await sozinho(j);
+  },
+  async 'vencer o chefe do Sertão abre as portas e leva à Mata, sem encerrar a partida'() {
+    const j = await abrirJogo(amb, { save: save(5, [['brasa', 2]], 2) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
+    await j.f.waitForFunction(() => __peleja.mundo.fase === 'portas' && __peleja.mundo.portas.length, null, { timeout: 12000 });
+    await j.ver(() => { const m = __peleja.mundo; m.heroi.x = m.portas[0].x; m.heroi.y = m.portas[0].y; });
+    await j.f.waitForFunction(() => __peleja.estado === 'jogo' && __peleja.mundo.sala === 6, null, { timeout: 12000 }); await j.pag.waitForTimeout(200);
+    assert.equal(await j.ver(() => getComputedStyle(document.documentElement).getPropertyValue('--perigo').trim()), '#4d8400');
+    assert.ok(!nomes(await j.registro()).includes('complete')); assert.equal((await j.pag.evaluate(() => JSON.parse(save))).partida.sala, 6); await sozinho(j);
+  },
+  async 'Damião: encostar nele troca de herói e o save lembra'() {
+    const j = await abrirJogo(amb, { save: save(1, [], 5, 77, { partida: null, melhorSala: 5 }) }); await j.pronto(); assert.equal(await j.ver(() => __peleja.mundo.outro.heroi), 'damiao'); await j.tocar();
+    await j.ver(() => { const m = __peleja.mundo; m.heroi.x = m.outro.x; m.heroi.y = m.outro.y; }); await j.pag.waitForTimeout(400);
+    assert.equal(await j.ver(() => __peleja.mundo.heroi.tipo), 'damiao'); await j.pag.waitForTimeout(900); const g = await j.pag.evaluate(() => JSON.parse(save)); assert.equal(g.heroi, 'damiao'); await sozinho(j);
+  },
+  async 'quem ainda não chegou ao chefe não vê Damião'() {
+    const j = await abrirJogo(amb); await j.pronto(); assert.equal(await j.ver(() => __peleja.mundo.outro), null); await sozinho(j);
+  },
+  async 'save da Etapa 1 continua valendo'() {
+    const { heroi, ...velho } = save(4, [['sino', 2]], 3, 5, { vitorias: 1, melhorSala: 5, linhagem: [{ nome: 'Zefa do Triz', poderes: P([['raspao', 2]]), habitos: { dist: 90, lado: 0, parado: 0 }, semente: 3, numero: 1 }] }); velho.versao = 1; delete velho.partida.heroi; delete velho.partida.marcos;
+    const j = await abrirJogo(amb, { save: velho }); await j.pronto(); assert.deepEqual(await j.ver(() => [__peleja.mundo.sala, __peleja.mundo.heroi.vida, __peleja.mundo.heroi.tipo, __peleja.mundo.poderes[0].id]), [4, 3, 'zefa', 'sino']); await j.tocar(); await j.pag.waitForTimeout(900);
+    const g = await j.pag.evaluate(() => JSON.parse(save)); if (g.versao !== 1) assert.equal(g.linhagem[0].nome, 'Zefa do Triz'); await sozinho(j);
   },
   async 'menos movimento: sem página girando'() {
     const j = await abrirJogo(amb, { calmo: true, save: save(1, [['brasa', 1]]) }); await j.pronto(); await j.tocar(); await j.ver(() => { const m = __peleja.mundo; m.onda = 99; m.inimigos.length = 0; m.premioFeito = true; }); await j.pag.waitForTimeout(1000);
@@ -125,7 +150,9 @@ for (const [l, a] of TELAS) TESTES[`cabe em ${l} x ${a}: abertura, chefe, derrot
   j = await abrirJogo(amb, { l, a, dpr: pasta ? 2 : 1, save: save(5, [['sino', 1]], 1, 77, { linhagem: [camp], vitorias: 1 }) }); await j.pronto(); await j.tocar(); await j.pag.waitForTimeout(500); ruins.push(...await conferirTextos(j, 'chefe')); await ft(j, 'chefe');
   ruins.push(...await j.ver(() => { const c = __peleja.mundo.chefe, p = __peleja.naTela(c.x, c.y - 60), q = document.querySelector('#letreiro.on').getBoundingClientRect(); return p.y > 56 && p.y < innerHeight && !(p.y > q.top && p.y < q.bottom) ? [] : [`chefe escondido na entrada: rosto em ${Math.round(p.y)}, faixa ${Math.round(q.top)}–${Math.round(q.bottom)}`]; }));
   await terminou(j); await j.f.waitForSelector('#fim.pode', { timeout: 8000 }); ruins.push(...await conferirTextos(j, 'derrota')); await ft(j, 'derrota'); await sozinho(j);
-  j = await abrirJogo(amb, { l, a, dpr: pasta ? 2 : 1, save: save(5, [['raspao', 2], ['amolado', 1], ['brasa', 1], ['redemoinho', 1], ['terco', 1]], 5, 78, { linhagem: [camp], vitorias: 1 }) }); await j.pronto(); await j.tocar(); await j.ver(() => { const m = __peleja.mundo; m.chefe.vida = 1; m.chefe.x = m.heroi.x + 40; m.chefe.y = m.heroi.y; m.chefe.est = 'passeia'; });
+  j = await abrirJogo(amb, { l, a, dpr: pasta ? 2 : 1, save: save(6, [['laco', 1]], 1, 77, { melhorSala: 6 }) }); await j.pronto(); await j.tocar(); await j.pag.waitForTimeout(400); ruins.push(...await conferirTextos(j, 'mata')); await ft(j, 'mata');
+  await j.ver(() => { __peleja.mundo.heroi.ultimoGolpe = 'mapinguari'; }); await terminou(j); await j.f.waitForSelector('#fim.pode', { timeout: 8000 }); ruins.push(...await conferirTextos(j, 'derrota na Mata')); await ft(j, 'derrota-mata'); await sozinho(j);
+  j = await abrirJogo(amb, { l, a, dpr: pasta ? 2 : 1, save: save(10, [['raspao', 2], ['amolado', 1], ['brasa', 1], ['redemoinho', 1], ['terco', 1]], 5, 78, { linhagem: [camp], vitorias: 1, heroi: 'damiao', partida: { ...novaPartida(78, false, 'damiao'), sala: 10, vida: 5, poderes: P([['raspao', 2], ['amolado', 1], ['brasa', 1], ['redemoinho', 1], ['terco', 1], ['laco', 2], ['vela', 1]]) } }) }); await j.pronto(); await j.tocar(); await quaseVencer(j);
   await terminou(j); await j.f.waitForSelector('#fim.folheto.pode', { timeout: 8000 }); ruins.push(...await conferirTextos(j, 'folheto')); await ft(j, 'folheto'); await sozinho(j);
   assert.deepEqual(ruins, []);
 };

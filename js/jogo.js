@@ -2,8 +2,8 @@
 // Junta tudo: toque, tempo, telas e as conversas entre regras, desenho, som e Playloop.
 import { B } from './regras/balanco.js';
 import { criarMundo, passo } from './regras/mundo.js';
-import { novaPartida, proximaSala, somarHabitos } from './regras/partida.js';
-import { chefeDaVez, coroar, novoCampeao, titulo } from './regras/linhagem.js';
+import { andarDe, noAndar, novaPartida, proximaSala, somarHabitos } from './regras/partida.js';
+import { chefeDoAndar, comArtigo, coroar, HEROIS, novoCampeao, titulo } from './regras/linhagem.js';
 import { caber, dadosVazios, lerDados } from './regras/salvar.js';
 import { quadra, versoDoRival } from './regras/versos.js';
 import { FAMILIAS, FUSOES, PODERES, resumir } from './regras/poderes.js';
@@ -12,7 +12,7 @@ import { criarSom } from './som.js';
 import { criarCena } from './desenho/cena.js';
 import { criarPainel } from './desenho/painel.js';
 import { capa } from './desenho/folheto.js';
-import { carimbar, pincel, tela } from './desenho/tinta.js';
+import { carimbar, perigo, pincel, tela } from './desenho/tinta.js';
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const mesa = $('mesa'), folha = /** @type {HTMLCanvasElement} */ ($('folha')), polegar = $('polegar'), letreiro = $('letreiro'), cartao = $('cartao'), fim = $('fim');
@@ -23,11 +23,24 @@ const cena = criarCena(cenaEl), painel = criarPainel(/** @type {HTMLCanvasElemen
 const DICAS = {
   corpo: ['Corpo-seco', 'Ele pula onde você vai estar. Mude o rumo e pise nos ossos.'],
   mula: ['Mula sem cabeça', 'Saia da linha. Quando ela bate na borda, fica tonta.'],
-  fogo: ['Fogo no chão', 'O rastro da mula queima por alguns segundos. Dê a volta.'],
+  fogo: ['Fogo no chão', 'Ele queima por alguns segundos. Dê a volta.'],
   carcara: ['Carcará', 'Quando a sombra travar no chão, vire para o outro lado.'],
   cascavel: ['Cascavel', 'Ouviu ou viu o chocalho? Não pare por perto.'],
   jagunco: ['Jagunço fantasma', 'Cruze a linha de mira e encurrale ele na borda.'],
-  encantado: ['Encantado', 'O que tem coroa de fogo explode ao cair. Bata e saia.'],
+  encantado: ['Encantado de fogo', 'O que tem coroa de fogo explode ao cair. Bata e saia.'],
+  dois: ['Encantado duplo', 'Ao cair, vira dois pequenos. Guarde um golpe para eles.'],
+  santo: ['Encantado guardião', 'Dentro da roda dele ninguém se fere. Derrube ele primeiro.'],
+  curupira: ['Curupira', 'As pegadas mentem: ele surge do outro lado. Fuja para onde elas apontam.'],
+  caipora: ['Caipora', 'O apito dela cura e apressa os outros. Fure a horda até ela.'],
+  mapinguari: ['Mapinguari', 'Pela frente nada fere. Ataque quando a boca da barriga abrir.'],
+  saci: ['Saci', 'Saia da linha dele. Se levar um poder, alcance-o para recuperar.'],
+  lacada: ['Laço do rival', 'Mude o rumo assim que a roda aparecer no chão.'],
+  balao: ['Balões', 'Eles caem um depois do outro. Continue andando.'],
+  laco: ['Volta fechada', 'Entre no meio do anel e saia antes que ele se feche.'],
+  espinho: ['Espinhos do chefe', 'Fique entre duas pontas da estrela.'],
+  vela: ['Velas do chefe', 'O fogo fica um tempo no chão. Dê a volta.'],
+  curral: ['Curral do chefe', 'A cerca tem uma porteira aberta do lado dele.'],
+  procissao: ['Almas', 'Elas viram devagar. Faça curvas fechadas.'],
   talho: ['Facão largo', 'Saia do leque ou passe para as costas.'],
   corrida: ['Corrida do rival', 'Saia de lado: a corrida é sempre reta.'],
   sino: ['Badalada', 'Afaste-se antes que o círculo encha.'],
@@ -46,6 +59,9 @@ let quadro = 0, antes = 0, sobra = 0, congela = 0, alvoSeta = '';
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 
 const salvar = () => { if (podeSalvar) ponte.salvar(caber({ ...dados, partida: estado === 'fim' ? null : partida })); };
+/** Damião aparece para quem já chegou ao primeiro chefe. */
+const outroHeroi = () => (Math.max(dados.melhorSala, dados.vitorias ? 5 : 0) < B.salasPorAndar ? null : dados.heroi === 'zefa' ? 'damiao' : 'zefa');
+const campeaoDaqui = () => chefeDoAndar(dados.linhagem, andarDe(partida.sala));
 const novaSemente = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 // ------------------------------------------------------------------ toque
@@ -57,7 +73,7 @@ function encostar(e) {
   som.acordar();
   if (pausado) return;
   if (precisaToque) { precisaToque = false; $('retomar').classList.remove('on'); }
-  if (estado === 'fim') { if (podeRecomecar) recomecar(); else return; }
+  if (estado === 'fim') { if (!podeRecomecar || !recomecar()) return; }
   if (estado === 'espera') comecar();
   if (dedo >= 0 || estado === 'carrega') return;
   dedo = e.pointerId; ox = e.clientX; oy = e.clientY;
@@ -86,7 +102,7 @@ for (const t of ['contextmenu', 'touchstart', 'touchmove', 'gesturestart', 'dblc
 // teclado, só para testar no computador
 /** @type {Set<string>} */ const teclas = new Set();
 const SETAS = /** @type {Record<string, [number, number]>} */ ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] });
-addEventListener('keydown', (e) => { if (!SETAS[e.key] || pausado) return; teclas.add(e.key); if (precisaToque) { precisaToque = false; $('retomar').classList.remove('on'); } if (estado === 'espera') comecar(); else if (estado === 'fim' && podeRecomecar && !e.repeat) { recomecar(); comecar(); } });
+addEventListener('keydown', (e) => { if (!SETAS[e.key] || pausado) return; teclas.add(e.key); if (precisaToque) { precisaToque = false; $('retomar').classList.remove('on'); } if (estado === 'espera') comecar(); else if (estado === 'fim' && podeRecomecar && !e.repeat && recomecar()) comecar(); });
 addEventListener('keyup', (e) => teclas.delete(e.key)); addEventListener('blur', () => teclas.clear());
 function entrada() {
   if (!teclas.size) return direcao;
@@ -117,8 +133,25 @@ function atualizarCartao() {
 
 // ------------------------------------------------------------------ andamento
 function montarSala() {
-  mundo = criarMundo(partida, chefeDaVez(dados.linhagem));
+  mundo = criarMundo(partida, campeaoDaqui(), partida.heroi === dados.heroi ? outroHeroi() : null);
   cena.limpar(); sobra = 0; congela = 0;
+}
+/** Põe em uso as figuras do andar desta sala, gravando antes se faltarem. */
+async function vestirAndar() {
+  const a = andarDe(partida.sala), q = campeaoDaqui().heroi;
+  await cena.preparar(a, q);
+  if (andarPronto()) vestir();
+}
+/** Só com tudo gravado. */
+function vestir() {
+  cena.usar(andarDe(partida.sala), campeaoDaqui().heroi); painel.esquecer();
+  document.documentElement.style.setProperty('--perigo', perigo);
+}
+const andarPronto = () => cena.pronto(andarDe(partida.sala), campeaoDaqui().heroi);
+/** Grava o próximo andar aos poucos, quando a luta já acabou. */
+function adiantarAndar() {
+  const a = andarDe(partida.sala) + 1;
+  if (a <= B.andares) cena.preparar(a, chefeDoAndar(dados.linhagem, a).heroi);
 }
 /** Primeiro toque da partida. */
 function comecar() {
@@ -127,35 +160,50 @@ function comecar() {
   ponte.comecar(); ponte.pontuar(mundo.pontos);
   if (partida.sala === 1) dados.partidas++;
   salvar();
-  if (partida.sala === 5) anunciarChefe();
+  anunciarSala();
 }
-const anunciarChefe = () => avisar(titulo(mundo.campeao), '', B.chefe.entra, 'peleja');
+const ANDARES = ['O Sertão', 'A Mata'];
+function anunciarSala() {
+  if (mundo.chefe) avisar(titulo(mundo.campeao, partida.heroi), '', B.chefe.entra, 'peleja');
+  else if (noAndar(partida.sala) === 1 && partida.sala > 1) avisar(ANDARES[mundo.andar - 1], 'Segundo andar. O perigo aqui é verde.', 2.8, 'andar');
+  else if (mundo.outro && !dados.vistos.includes('troca')) avisar('Damião chegou', 'Encoste nele para jogar com ele.', 3);
+}
 
 function recomecar() {
   fim.className = ''; fim.replaceChildren(); podeRecomecar = false;
-  partida = novaPartida(novaSemente(), !dados.vitorias && dados.partidas < 1);
-  montarSala(); cena.centrar(mundo); atualizarPainel();
+  partida = novaPartida(novaSemente(), !dados.vitorias && dados.partidas < 1, dados.heroi);
+  liberado = !!outroHeroi();
+  if (!andarPronto()) return false;
+  vestir(); montarSala(); cena.centrar(mundo); atualizarPainel();
   estado = 'espera'; // o mesmo toque já começa a andar
+  return true;
 }
+let liberado = false;
 
 function virarPagina() {
   folha.width = cenaEl.width; folha.height = cenaEl.height;
   pincel(folha).drawImage(cenaEl, 0, 0);
+  folha.className = 'fica';
+  estado = 'vira';
+  if (andarPronto()) virarFolha();
+}
+function virarFolha() {
   folha.className = ''; void folha.offsetWidth; folha.className = 'vira';
   som.evento({ tipo: 'pagina' });
   tVira = calmo.matches ? 0.25 : 0.5;
-  estado = 'vira';
 }
-let tVira = 0;
+let tVira = 0, esperaAndar = false;
 
 function acabou() {
   for (const v of mundo.vistos) if (!dados.vistos.includes(v)) { dados.vistos.push(v); novidades.push(v); }
   if (mundo.fim === 'porta') {
     partida = proximaSala(partida, mundo);
-    dados.melhorSala = Math.max(dados.melhorSala, partida.sala);
-    virarPagina(); montarSala(); cena.centrar(mundo); salvar();
+    dados.melhorSala = Math.max(dados.melhorSala, partida.sala); dados.heroi = partida.heroi;
+    virarPagina(); salvar();
+    if (andarPronto()) { vestir(); montarSala(); cena.centrar(mundo); } else { montarSala(); esperaAndar = true; vestirAndar(); }
     return;
   }
+  dados.heroi = mundo.heroi.tipo;
   const pontos = mundo.pontos, venceu = mundo.fim === 'vitoria';
   estado = 'fim'; podeRecomecar = false; tFim = venceu ? 1.3 : 0.9; largar();
   dados.melhorPontos = Math.max(dados.melhorPontos, pontos); dados.melhorSala = Math.max(dados.melhorSala, partida.sala);
@@ -167,6 +215,7 @@ function acabou() {
   }
   salvar();
   ponte.terminar(pontos);
+  cena.preparar(1, chefeDoAndar(dados.linhagem, 1).heroi); // a próxima partida começa no Sertão
 }
 /** @type {string[]} */ let novidades = [];
 /** @type {any} */ let vencido = null;
@@ -177,31 +226,37 @@ function por(tag, t = '', c = '', pai = fim) { const e = document.createElement(
 /** @param {string[]} v @param {HTMLElement} pai @param {string} [cite] */
 function versos(v, pai, cite) { const q = por('blockquote', '', '', pai); v.forEach((l) => por('div', l, '', q)); if (cite) por('cite', cite, '', q); }
 
-/** Gravura de quem derrubou a heroína. @param {boolean} chefao */
+/** Figura de cada causa de derrota: nome, y e tamanho. @type {Record<string, [string, number, number]>} */
+const RETRATOS = {
+  corpo: ['corpo_arma', 146, 1.75], mula: ['mula_corre1', 146, 1.35], fogo: ['mula_anda0', 146, 1.35], carcara: ['carcara_c0', 146, 1.75], cascavel: ['cascavel_f0', 132, 1.75], jagunco: ['jagunco_m1', 146, 1.75],
+  encantado: ['corpo_pula', 146, 1.75], curupira: ['curupira_arma0', 160, 1.6], mapinguari: ['mapinguari_arma0', 188, 1.25], saci: ['saci_gira0', 172, 1.5],
+};
+/** Gravura de quem derrubou. @param {boolean} chefao */
 function retrato(chefao) {
   const g = cena.figuras(), k = tela(560, 400), q = pincel(k);
-  const u = mundo.heroi.ultimoGolpe, nome = /** @type {Record<string, string>} */ ({ corpo: 'corpo_arma', mula: 'mula_corre1', fogo: 'mula_anda0', carcara: 'carcara_c0', cascavel: 'cascavel_f0', jagunco: 'jagunco_m1', encantado: 'corpo_pula' })[u] || 'corpo_arma';
+  const u = mundo.heroi.ultimoGolpe, [nome, y, e] = RETRATOS[u] || RETRATOS.corpo;
   q.scale(2, 2); q.save(); q.translate(140, 104); q.scale(0.98, 0.98); carimbar(q, g.sol0, 0, 0); q.restore();
-  if (chefao) carimbar(q, g.c_p0, 140, 168, 1.12); else { if (u === 'encantado') carimbar(q, g.halo0, 140, 100, 2.3); carimbar(q, g[nome], u === 'mula' || u === 'fogo' ? 136 : 140, nome === 'cascavel_f0' ? 132 : 146, nome.startsWith('mula') ? 1.35 : 1.75); }
-  carimbar(q, g.chapeuAzul, 40, 180, 1.35); carimbar(q, g.mancha1, 66, 188, 1);
+  if (chefao) carimbar(q, g.c_p0, 140, 168, 1.12); else { if (u === 'encantado') carimbar(q, g.halo0, 140, 100, 2.3); carimbar(q, g[nome] || g.corpo_arma, nome.startsWith('mula') ? 136 : 140, y, e); }
+  carimbar(q, mundo.heroi.tipo === 'damiao' ? g.chapeuAzul_d : g.chapeuAzul, 40, 180, 1.35); carimbar(q, g.mancha1, 66, 188, 1);
   k.className = 'retrato'; k.setAttribute('aria-hidden', 'true');
   return k;
 }
 
 function telaDeDerrota() {
   fim.replaceChildren(); fim.className = 'on';
-  const c = mundo.campeao, chefao = partida.sala === 5;
+  const c = mundo.campeao, chefao = !!mundo.chefe, nome = HEROIS[mundo.heroi.tipo].nome, n = noAndar(partida.sala);
   fim.append(retrato(chefao));
-  por('h2', chefao ? `${c.nome} venceu a peleja` : `Zefa caiu na sala ${partida.sala}`);
+  por('h2', chefao ? `${c.nome} venceu a peleja` : `${nome} caiu ${mundo.andar === 2 ? 'na Mata' : 'no Sertão'}, sala ${partida.sala}`);
   const t = por('div', '', 'trilho'); t.setAttribute('aria-hidden', 'true');
-  for (let i = 1; i <= 5; i++) por('i', '', i < partida.sala ? 'foi' : i === partida.sala ? 'aqui' : '', t);
-  const falta = 5 - partida.sala, resto = Math.max(1, Math.round((mundo.chefe ? mundo.chefe.vida / mundo.chefe.vidaTotal : 1) * 100));
-  por('p', chefao ? `${resto === 1 ? 'Faltou' : 'Faltaram'} ${resto}% da vida dela.` : `${falta === 1 ? 'Faltou 1 sala' : `Faltaram ${falta} salas`} para a peleja com ${c.lenda ? '' : 'a '}${c.nome}.`, 'falta');
+  for (let i = 1; i <= B.andares * B.salasPorAndar; i++) por('i', '', (i < partida.sala ? 'foi' : i === partida.sala ? 'aqui' : '') + (noAndar(i) === B.salasPorAndar ? ' chefe' : ''), t);
+  const falta = B.salasPorAndar - n, resto = Math.max(1, Math.round((mundo.chefe ? mundo.chefe.vida / mundo.chefe.vidaTotal : 1) * 100));
+  por('p', chefao ? `${resto === 1 ? 'Faltou' : 'Faltaram'} ${resto}% da vida ${HEROIS[c.heroi].dela}.` : `${falta === 1 ? 'Faltou 1 sala' : `Faltaram ${falta} salas`} para a peleja com ${comArtigo(c)}.`, 'falta');
   if (chefao) versos(versoDoRival(c), fim, `canta ${c.nome}`);
+  if (!liberado && outroHeroi()) por('p', 'Damião, o vaqueiro, ouviu falar de você. Ele espera na primeira sala.', 'nova');
   const d = DICAS[mundo.heroi.ultimoGolpe];
   if (d) { const p = por('p', '', 'dica'); por('b', d[0] + ': ', '', p); p.append(d[1]); }
-  const nomes = novidades.filter((n) => DICAS[n] && n !== mundo.heroi.ultimoGolpe).map((n) => DICAS[n][0]);
-  if (nomes.length && !chefao) por('p', 'Você conheceu: ' + nomes.join(', ') + '.', 'pontos');
+  const nomes = novidades.filter((v) => DICAS[v] && v !== mundo.heroi.ultimoGolpe).map((v) => DICAS[v][0]);
+  if (nomes.length && !chefao) por('p', 'Você conheceu: ' + nomes.slice(0, 4).join(', ') + '.', 'pontos');
   por('p', `${mundo.pontos} pontos`, 'pontos');
   por('div', 'Toque para recomeçar', 'toque');
   novidades = [];
@@ -209,9 +264,9 @@ function telaDeDerrota() {
 
 function telaDoFolheto() {
   fim.replaceChildren(); fim.className = 'on folheto';
-  const c = dados.folhetos[dados.folhetos.length - 1];
-  const img = capa({ titulo: titulo(vencido), semente: c.semente, numero: c.numero }, Math.min(3, (devicePixelRatio || 1) * 1.2));
-  img.className = 'capa'; img.setAttribute('role', 'img'); img.setAttribute('aria-label', `Folheto número ${c.numero}: ${titulo(vencido)}`);
+  const l = dados.linhagem, c = dados.folhetos[dados.folhetos.length - 1], nomeFolheto = titulo(vencido, c.heroi);
+  const img = capa({ titulo: nomeFolheto, semente: c.semente, numero: c.numero, heroi: c.heroi, rival: vencido.heroi, mata: true }, Math.min(3, (devicePixelRatio || 1) * 1.2));
+  img.className = 'capa'; img.setAttribute('role', 'img'); img.setAttribute('aria-label', `Folheto número ${c.numero}: ${nomeFolheto}`);
   fim.append(img);
   const t = por('div', '', 'texto');
   por('h2', c.nome, '', t);
@@ -221,11 +276,13 @@ function telaDoFolheto() {
     k.setAttribute('role', 'img'); k.setAttribute('aria-label', (/** @type {any} */ (PODERES)[id] || /** @type {any} */ (FUSOES)[id]).nome); ic.append(k);
   }
   versos(quadra(c), t);
-  por('p', 'A próxima peleja será contra ela.', 'pontos', t);
+  const antes = l[l.length - 2];
+  por('p', `Agora ${HEROIS[c.heroi].ela} guarda a Mata.` + (antes ? ` ${comArtigo(antes)[0].toUpperCase() + comArtigo(antes).slice(1)} desce para o Sertão.` : ''), 'pontos', t);
   por('div', 'Toque para descer de novo', 'toque', t);
   novidades = [];
 }
 
+const nomePoder = (/** @type {string} */ id) => /** @type {any} */ (PODERES)[id].nome;
 /** Regras → desenho, som e letreiros. */
 function entregarEventos() {
   const l = mundo.eventos; mundo.eventos = [];
@@ -237,12 +294,17 @@ function entregarEventos() {
     else if (e.tipo === 'familia') { const f = FAMILIAS[/** @type {keyof typeof FAMILIAS} */ (e.id)]; avisar('Três de ' + f.nome, f.bonus, 2.8); }
     else if (e.tipo === 'roubo') avisar(mundo.campeao.nome, 'roubou o seu prêmio! Alcance!', 2.4);
     else if (e.tipo === 'premio') avisar(e.como === 'pego' ? 'Prêmio recuperado!' : 'Você chegou antes!', e.premio === 'coracao' ? '+1 coração' : `${/** @type {any} */ (PODERES)[e.poder].nome} subiu de nível`, 2);
-    else if (e.tipo === 'rivalSai' && e.levou) avisar('Ela fugiu com o prêmio', '', 1.6);
+    else if (e.tipo === 'rivalSai' && e.levou) avisar(`${HEROIS[mundo.campeao.heroi].ela === 'ele' ? 'Ele' : 'Ela'} fugiu com o prêmio`, '', 1.6);
+    else if (e.tipo === 'saciRouba') avisar('O saci levou ' + nomePoder(e.id), 'Alcance-o para recuperar!', 2.6);
+    else if (e.tipo === 'devolve') avisar(nomePoder(e.id) + ' voltou!', '', 1.6);
+    else if (e.tipo === 'saciSai') avisar('O saci escapou', e.perdeu ? `${nomePoder(e.id)} se foi.` : `${nomePoder(e.id)} voltou mais fraco.`, 2.2);
+    else if (e.tipo === 'venceuAndar') { avisar(mundo.campeao.nome + ' caiu!', e.cura ? `+${e.cura} ${e.cura > 1 ? 'corações' : 'coração'}. A Mata espera.` : 'A Mata espera.', 3); adiantarAndar(); }
+    else if (e.tipo === 'troca') { const q = HEROIS[e.heroi]; dados.heroi = partida.heroi = e.heroi; if (!dados.vistos.includes('troca')) dados.vistos.push('troca'); avisar(`${q.nome}, ${q.oficio}`, q.texto, 3); salvar(); }
   }
 }
 
 function atualizarPainel() {
-  const chefe = mundo.chefe ? { nome: mundo.campeao.nome, vida: mundo.chefe.vida / mundo.chefe.vidaTotal } : null;
+  const chefe = mundo.chefe && mundo.fase === 'chefe' ? { nome: mundo.campeao.nome, vida: mundo.chefe.vida / mundo.chefe.vidaTotal } : null;
   painel.desenhar({ sala: mundo.sala, vida: mundo.heroi.vida, poderes: mundo.poderes, fusao: mundo.heroi.fusao, chefe, semPlaca: innerHeight < 520 && innerWidth > innerHeight && (mundo.fase === 'portas' || estado === 'espera') });
 }
 
@@ -263,7 +325,10 @@ function girar(agora) {
 function quadroDoJogo(dt) {
   if (tLetreiro > 0 && !precisaToque && (tLetreiro -= dt) <= 0) letreiro.className = '';
   if (precisaToque) return;
-  if (estado === 'vira' && (tVira -= dt) <= 0) { estado = 'jogo'; folha.className = ''; if (partida.sala === 5) anunciarChefe(); }
+  if (esperaAndar && andarPronto()) { esperaAndar = false; vestir(); cena.centrar(mundo); virarFolha(); }
+  if (estado === 'vira' && !esperaAndar && (tVira -= dt) <= 0) { estado = 'jogo'; folha.className = ''; anunciarSala(); }
+  cena.ocupar(estado === 'jogo');
+  if (esperaAndar) return;
   let dtCena = estado === 'vira' ? 0 : dt;
   if (congela > 0) { congela -= dt; dtCena = 0; } else if (estado === 'jogo') {
     sobra += dt;
@@ -272,14 +337,14 @@ function quadroDoJogo(dt) {
     if (congela > 0) sobra = 0;
     ponte.pontuar(mundo.pontos);
     const vivos = mundo.inimigos.filter((/** @type {any} */ i) => i.est !== 'ossos').length;
-    som.clima(mundo.chefe ? 3 : mundo.fase === 'portas' ? 0 : vivos > 8 ? 3 : vivos > 3 ? 2 : 1, !!mundo.chefe);
+    som.clima(mundo.chefe && !mundo.chefe.morto ? 3 : mundo.fase === 'portas' ? 0 : vivos > 8 ? 3 : vivos > 3 ? 2 : 1, !!mundo.chefe && !mundo.chefe.morto, mundo.andar);
   }
   cena.desenhar(mundo, dtCena);
   atualizarPainel(); atualizarCartao();
   if (estado === 'jogo' && mundo.fim && congela <= 0) acabou();
   if (estado === 'fim') {
-    if (tFim > 0) { som.clima(0, false); if ((tFim -= dt) <= 0) { letreiro.className = ''; if (mundo.fim === 'vitoria') telaDoFolheto(); else telaDeDerrota(); tPode = mundo.fim === 'vitoria' ? 1.1 : 0.45; } }
-    else if (!podeRecomecar && (tPode -= dt) <= 0) { podeRecomecar = true; fim.classList.add('pode'); }
+    if (tFim > 0) { som.clima(0, false, mundo.andar); if ((tFim -= dt) <= 0) { letreiro.className = ''; if (mundo.fim === 'vitoria') telaDoFolheto(); else telaDeDerrota(); tPode = mundo.fim === 'vitoria' ? 1.1 : 0.45; } }
+    else if (!podeRecomecar && (tPode -= dt) <= 0 && cena.pronto(1, chefeDoAndar(dados.linhagem, 1).heroi)) { podeRecomecar = true; fim.classList.add('pode'); }
   }
 }
 let tPode = 0;
@@ -290,7 +355,7 @@ function ajustarTela() {
   const l = Math.max(200, mesa.clientWidth || innerWidth), a = Math.max(200, mesa.clientHeight || innerHeight), d = window.devicePixelRatio || 1;
   larguraFeita = l; alturaFeita = a;
   cena.medir(l, a, d); painel.medir(l, a, d);
-  if (mundo) { cena.preparar().then(() => { painel.esquecer(); if (!quadro) { cena.centrar(mundo); atualizarPainel(); } }); cena.centrar(mundo); atualizarPainel(); }
+  if (mundo) { vestirAndar().then(() => { if (!quadro) { cena.centrar(mundo); atualizarPainel(); } }); cena.centrar(mundo); atualizarPainel(); }
 }
 new ResizeObserver(() => { if (estado !== 'carrega' && (mesa.clientWidth !== larguraFeita || mesa.clientHeight !== alturaFeita)) { largar(); ajustarTela(); } }).observe(mesa);
 
@@ -314,7 +379,7 @@ function adotar(bruto) {
   podeSalvar = !futuro;
   if (futuro) return;
   // ninguém tocou ainda: assume tudo, inclusive a partida guardada
-  if (estado === 'espera' && !dados.partidas) { dados = d; partida = d.partida || partida; montarSala(); cena.centrar(mundo); atualizarPainel(); return; }
+  if (estado === 'espera' && !dados.partidas) { dados = d; partida = d.partida || partida; liberado = !!outroHeroi(); vestirAndar().then(() => { if (estado !== 'espera') return; montarSala(); cena.centrar(mundo); atualizarPainel(); }); return; }
   // já está jogando: soma a linhagem guardada e segue a partida atual
   const meus = dados;
   dados = { ...d, linhagem: [...d.linhagem, ...meus.linhagem].slice(-3), folhetos: [...d.folhetos, ...meus.folhetos.map((f, i) => ({ ...f, numero: d.vitorias + i + 1 }))], vistos: [...new Set([...d.vistos, ...meus.vistos])], partidas: d.partidas + meus.partidas, vitorias: d.vitorias + meus.vitorias, melhorSala: Math.max(d.melhorSala, meus.melhorSala), melhorPontos: Math.max(d.melhorPontos, meus.melhorPontos) };
@@ -327,9 +392,12 @@ async function abrir() {
   larguraFeita = l; alturaFeita = a;
   cena.medir(l, a, devicePixelRatio || 1); painel.medir(l, a, devicePixelRatio || 1);
   const letras = Promise.race([Promise.all(['20px "Alfa Slab One"', '600 16px "Zilla Slab"'].map((f) => document.fonts.load(f, 'Peleja ção'))).catch(() => {}), new Promise((ok) => setTimeout(ok, 2500))]);
-  const [lido] = await Promise.all([ponte.carregar(5500), letras, cena.preparar()]);
+  partida = novaPartida(novaSemente(), true);
+  const [lido] = await Promise.all([ponte.carregar(5500), letras, cena.preparar(1, campeaoDaqui().heroi)]);
   if (lido.ok) { const r = lerDados(lido.dados); dados = r.dados; podeSalvar = !r.futuro; }
-  partida = dados.partida || novaPartida(novaSemente(), dados.partidas === 0);
+  partida = dados.partida || novaPartida(novaSemente(), dados.partidas === 0, dados.heroi);
+  liberado = !!outroHeroi();
+  await vestirAndar();
   montarSala();
   estado = 'espera';
   $('abertura').classList.add('on');

@@ -3,16 +3,17 @@
 // Só é redesenhado quando algo muda.
 import { B } from '../regras/balanco.js';
 import { FUSOES } from '../regras/poderes.js';
+import { andarDe, noAndar } from '../regras/partida.js';
 import { criarSorteio } from '../regras/sorteio.js';
-import { COR, gravar, poli, talho, estrela, bola, carimbar } from './tinta.js';
+import { COR, perigo as V, gravar, poli, talho, estrela, bola, carimbar } from './tinta.js';
 
 /** @param {HTMLCanvasElement} canvas @param {()=>Record<string, import('./tinta.js').Carimbo>} figuras */
 export function criarPainel(canvas, figuras) {
   const c = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
-  let l = 390, a = 844, dpr = 2, ultimo = '';
+  let l = 390, a = 844, dpr = 2, ultimo = '', andar = 1;
   /** @type {Record<string, import('./tinta.js').Carimbo>} */
   let guarda = {};
-  const { tinta: T, papel: P, perigo: V, apagado: A } = COR;
+  const { tinta: T, papel: P, apagado: A } = COR;
 
   /** Placa de papel com ponta de bandeirola. @param {CanvasRenderingContext2D} k @param {number} w @param {number} h @param {boolean} esq @param {boolean} dir */
   function placa(k, w, h, esq, dir) {
@@ -34,6 +35,7 @@ export function criarPainel(canvas, figuras) {
       if (chave === ultimo) return;
       ultimo = chave;
       const g = figuras();
+      if (andar !== andarDe(e.sala)) { andar = andarDe(e.sala); guarda = {}; } // a cor do perigo mudou
       c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, l, a);
       // moldura em dentes de serra
       const m = fixo('moldura', l, a, (k) => {
@@ -46,6 +48,7 @@ export function criarPainel(canvas, figuras) {
       if (!e.semPlaca) {
         const w = Math.min(212, l - 140), h = 54, x = (l - w) / 2, y = 11;
         const texto = e.chefe ? e.chefe.nome : e.titulo || `Sala ${e.sala}`;
+        const na = noAndar(e.sala);
         carimbar(c, fixo('placa' + texto + e.sala, w, h, (k) => {
           placa(k, w, h, true, true);
           k.fillStyle = T; k.textAlign = 'center'; k.textBaseline = 'middle';
@@ -53,7 +56,7 @@ export function criarPainel(canvas, figuras) {
           while (k.measureText(texto).width > w - 34 && t > 8) { t--; k.font = `${t}px "Alfa Slab One", serif`; }
           k.fillText(texto, w / 2, 21);
           if (e.chefe) { poli(k, [20, 34, w - 20, 34, w - 23, 45, 23, 45], T); return; }
-          for (let i = 1; i <= 5; i++) { const px = w / 2 + (i - 3) * 19, cor = i < e.sala ? V : i === e.sala ? T : A; if (i === 5) estrela(k, px, 40, 8, cor); else if (i === e.sala) { bola(k, px, 40, 5.4, T); bola(k, px, 40, 2, P); } else bola(k, px, 40, 4, cor); }
+          for (let i = 1; i <= 5; i++) { const px = w / 2 + (i - 3) * 19, cor = i < na ? V : i === na ? T : A; if (i === 5) estrela(k, px, 40, 8, cor); else if (i === na) { bola(k, px, 40, 5.4, T); bola(k, px, 40, 2, P); } else bola(k, px, 40, 4, cor); }
         }, { torto: 0.45, falhas: false }), x, y);
         if (e.chefe) { const q = (w - 50) * Math.max(0, e.chefe.vida); c.fillStyle = V; c.beginPath(); c.moveTo(x + 25, y + 36.4); c.lineTo(x + 25 + q, y + 36.4); c.lineTo(x + 23 + q, y + 42.6); c.lineTo(x + 26, y + 42.6); c.fill(); }
       }

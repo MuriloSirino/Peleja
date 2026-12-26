@@ -6,6 +6,12 @@ const MELODIA = [
   [12, null, 9, 10, 9, null, 7, null], [5, null, 7, 9, 7, null, null, null], [10, null, 9, 7, 5, null, 7, 9], [7, null, 4, null, 2, null, null, null],
   [12, null, 14, 12, 10, null, 9, null], [10, 9, 7, null, 9, null, 5, null], [4, null, 5, 7, 9, 7, 5, 4], [2, null, 0, null, 2, null, null, null],
 ];
+/** Na Mata a melodia é outra: mais grave, em lamento. */
+const MELODIA_MATA = [
+  [0, null, null, 3, 2, null, 0, null], [-2, null, 0, null, null, 3, null, null], [5, null, null, 7, 5, null, 3, 2], [3, null, 2, null, 0, null, null, null],
+  [7, null, 10, 9, 7, null, 5, null], [3, null, 5, 7, null, 5, 3, null], [2, 3, 5, null, 3, null, 2, 0], [-2, null, 2, null, 0, null, null, null],
+];
+const BAIXO_MATA = [0, -2, 5, 0, 0, 3, -2, 0];
 const BAIXO = [0, 0, 5, 7, 0, 5, 7, 0];
 
 export function criarSom() {
@@ -13,7 +19,7 @@ export function criarSom() {
   /** @type {GainNode} */ let geral;
   /** @type {GainNode} */ let musica;
   /** @type {AudioBuffer} */ let chiado;
-  let mudo = true, parado = false, relogio = 0, proximo = 0, passo = 0, nivel = 0, chefe = false;
+  let mudo = true, parado = false, relogio = 0, proximo = 0, passo = 0, nivel = 0, chefe = false, mata = false;
   /** @type {Record<string, number>} */ const ultimo = {};
 
   function acordar() {
@@ -69,8 +75,8 @@ export function criarSom() {
       if (chefe && (p === 5 || p === 7)) nota(95, t, 0.14, 0.32, 'sine', 55, m);
     }
     if (nivel >= 2) { sopro(t, p % 4 === 2 ? 0.1 : 0.035, p % 4 === 2 ? 0.17 : 0.07, 7600, 0.8, 'highpass', m); if (p === 4) nota(210, t, 0.09, 0.14, 'triangle', 150, m); } // pandeiro
-    if (nivel >= 1 && (p === 0 || p === 3 || p === 6)) nota(st(BAIXO[comp % 8] - 24), t, 0.2, 0.16, 'triangle', st(BAIXO[comp % 8] - 24), m); // baixo da sanfona
-    const q = MELODIA[(chefe ? comp + 4 : comp) % 8][p];
+    if (nivel >= 1 && (p === 0 || p === 3 || p === 6)) { const f = st((mata ? BAIXO_MATA : BAIXO)[comp % 8] - 24); nota(f, t, 0.2, 0.16, 'triangle', f, m); if (mata && p === 0 && comp % 4 === 3) nota(1180, t + 0.1, 0.16, 0.018, 'sine', 1560, m); } // baixo da sanfona
+    const q = (mata ? MELODIA_MATA : MELODIA)[(chefe ? comp + 4 : comp) % 8][p];
     if (q !== null && (nivel >= 3 || (nivel === 2 && comp % 16 < 8) || nivel === 0)) { // sanfona: duas palhetas quase afinadas
       const v = nivel === 0 ? 0.028 : 0.05;
       for (const d of [0.996, 1.004]) nota(st(q) * d, t, 0.23, v, 'sawtooth', st(q) * d, m, 2300);
@@ -100,6 +106,11 @@ export function criarSom() {
     jagunco: (t) => { sopro(t, 0.03, 0.3, 2600, 4); sopro(t + 0.13, 0.03, 0.3, 1900, 4); },
     encantado: (t, d) => { sopro(t, d, 0.08, 3000, 1, 'highpass'); nota(300, t, d, 0.05, 'sawtooth', 1200); },
     sino: (t) => nota(330, t, 0.5, 0.14, 'sine'),
+    curupira: (t) => { for (let i = 0; i < 4; i++) nota(900 + i * 170, t + i * 0.06, 0.07, 0.08, 'triangle', 1300 + i * 170); },
+    mapinguari: (t, d) => { nota(70, t, d, 0.34, 'sawtooth', 130, geral, 500); sopro(t, d, 0.12, 300, 1, 'lowpass'); },
+    saci: (t, d) => sopro(t, d, 0.2, 500, 4, 'bandpass', geral, 2400),
+    lacada: (t, d) => { for (let i = 0; i < 4; i++) sopro(t + i * d / 4, 0.12, 0.18, 900 + i * 260, 3); },
+    balao: (t) => nota(620, t, 0.4, 0.07, 'sine', 300),
     padrao: (t, d) => { nota(180, t, d, 0.1, 'sawtooth', 420, geral, 900); },
   };
 
@@ -108,13 +119,25 @@ export function criarSom() {
     /** @param {boolean} v */ mudo(v) { mudo = v; ajustar(); },
     pausar() { parado = true; ajustar(); },
     voltar() { parado = false; ajustar(); },
-    /** @param {number} n 0 a 3 @param {boolean} c */ clima(n, c) { nivel = n; chefe = c; },
+    /** @param {number} n 0 a 3 @param {boolean} c luta de chefe @param {number} [andar] */ clima(n, c, andar = 1) { nivel = n; chefe = c; mata = andar === 2; },
     estado: () => ({ criado: !!ctx, estado: ctx ? ctx.state : 'nenhum', mudo, relogio, passo }),
     /** @param {any} e */
     evento(e) {
       switch (e.tipo) {
         case 'aviso': so('a' + e.fonte, 0.12, (t) => (AVISOS[e.fonte] || AVISOS.padrao)(t, Math.min(1, e.t))); break;
         case 'facao': so('facao', 0.05, (t) => { sopro(t, e.forte ? 0.26 : 0.12, e.forte ? 0.4 : 0.2, e.forte ? 900 : 1500, 1.4, 'bandpass', geral, 4200); if (e.forte) nota(700, t, 0.4, 0.09, 'triangle', 1400); }); break;
+        case 'lacou': so('lacou', 0.05, (t) => { sopro(t, 0.16, 0.26, 700, 2, 'bandpass', geral, 2600); nota(240, t + 0.09, 0.09, 0.14, 'triangle', 120); }); break;
+        case 'volta': so('volta', 0.1, (t) => { sopro(t, 0.2, e.presos ? 0.4 : 0.15, 1600, 2, 'bandpass', geral, 500); if (e.presos) { nota(392, t, 0.12, 0.12, 'triangle'); nota(587, t + 0.08, 0.2, 0.12, 'triangle'); } }); break;
+        case 'espinhos': so('espinhos', 0.1, (t) => { for (let i = 0; i < 4; i++) sopro(t + i * 0.03, 0.06, 0.28, 1500 + i * 700, 2); nota(150, t, 0.16, 0.3, 'triangle', 60); }); break;
+        case 'balao': so('balao', 0.1, (t) => nota(330, t, 0.35, 0.07, 'sine', 700)); break;
+        case 'vela': so('vela', 0.1, (t) => { sopro(t, 0.2, 0.14, 2600, 2); nota(784, t, 0.4, 0.06, 'sine'); }); break;
+        case 'couro': so('couro', 0.12, (t) => { nota(140, t, 0.06, 0.24, 'square', 90, geral, 800); }); break;
+        case 'rastro': so('rastro', 0.2, (t) => { for (let i = 0; i < 6; i++) nota(210, t + i * 0.15, 0.05, 0.13, 'triangle', 110); }); break;
+        case 'vaiApitar': so('vaiapitar', 0.2, (t) => sopro(t, 0.7, 0.08, 1800, 6, 'bandpass', geral, 2600)); break;
+        case 'apito': so('apito', 0.2, (t) => { nota(1650, t, 0.14, 0.12, 'square', 1500, geral, 3000); nota(1980, t + 0.17, 0.34, 0.12, 'square', 1820, geral, 3000); }); break;
+        case 'patada': so('patada', 0.1, (t) => { nota(80, t, 0.4, 0.6, 'sine', 28); sopro(t, 0.25, 0.4, 500, 0.5, 'lowpass'); }); break;
+        case 'saciRouba': so('sacirouba', 0.2, (t) => [12, 15, 14, 18].forEach((n, i) => nota(st(n), t + i * 0.08, 0.12, 0.11, 'square', st(n), geral, 2400))); break;
+        case 'divide': case 'santoCai': so(e.tipo, 0.08, (t) => { nota(620, t, 0.1, 0.12, 'triangle', 300); nota(820, t + 0.07, 0.1, 0.12, 'triangle', 420); }); break;
         case 'acerto': so('acerto', 0.045, (t) => { sopro(t, 0.07, 0.34, 1100, 0.9); nota(190, t, 0.09, 0.2, 'triangle', 80); }); break;
         case 'cai': so('cai', 0.06, (t) => { for (let i = 0; i < 3; i++) nota(700 - Math.random() * 300, t + i * 0.035, 0.04, 0.08, 'square'); }); break;
         case 'pisa': so('pisa', 0.05, (t) => { sopro(t, 0.12, 0.4, 1700, 0.8); nota(420, t, 0.05, 0.12, 'square', 160); }); break;
@@ -137,7 +160,7 @@ export function criarSom() {
         case 'fusao': so('fusao', 0.1, (t) => [0, 4, 7, 10, 12, 16].forEach((n, i) => { nota(st(n), t + i * 0.08, 0.5, 0.08, 'sawtooth', st(n), geral, 2400); nota(st(n + 12), t + i * 0.08, 0.4, 0.07, 'triangle'); })); break;
         case 'familia': case 'carregou': so(e.tipo, 0.1, (t) => { nota(880, t, 0.12, 0.08, 'triangle'); nota(1318, t + 0.08, 0.2, 0.08, 'triangle'); }); break;
         case 'roubo': case 'rivalEntra': so(e.tipo, 0.2, (t) => [10, 9, 6, 3].forEach((n, i) => nota(st(n), t + i * 0.09, 0.14, 0.1, 'sawtooth', st(n), geral, 1700))); break;
-        case 'rivalPego': so('pego', 0.2, (t) => [3, 7, 10, 15].forEach((n, i) => nota(st(n), t + i * 0.06, 0.18, 0.12, 'square', st(n), geral, 2200))); break;
+        case 'rivalPego': case 'devolve': case 'troca': so('pego', 0.2, (t) => [3, 7, 10, 15].forEach((n, i) => nota(st(n), t + i * 0.06, 0.18, 0.12, 'square', st(n), geral, 2200))); break;
         case 'chapeuVoa': so('chapeu', 0.1, (t) => { nota(260, t, 0.4, 0.2, 'triangle', 900); sopro(t, 0.15, 0.4, 900, 0.8); }); break;
         case 'portas': so('portas', 0.2, (t) => [0, 7, 12].forEach((n, i) => { nota(74, t + i * 0.1, 0.2, 0.4, 'sine', 40); nota(st(n), t + i * 0.1, 0.4, 0.09, 'triangle'); })); break;
         case 'pagina': so('pagina', 0.2, (t) => sopro(t, 0.4, 0.3, 700, 0.7, 'bandpass', geral, 3400)); break;

@@ -2,14 +2,18 @@
 // Desenha a sala. Só lê o mundo; nunca muda as regras.
 import { B } from '../regras/balanco.js';
 import { FUSOES, PODERES } from '../regras/poderes.js';
+import { HEROIS } from '../regras/linhagem.js';
 import { limitar } from '../regras/conta.js';
-import { COR, carimbar, gravar, tela, pincel } from './tinta.js';
+import { COR, perigo as V, usarCor, carimbar, gravar, poli, tela, pincel } from './tinta.js';
 import { TAM, MARGEM, prepararChao, prepararGravuras } from './gravuras.js';
 import { porta as desenharPorta, ICONES } from './bonecos.js';
 
 /** @typedef {import('../regras/acoes.js').Mundo} Mundo */
-const { tinta: T, papel: P, perigo: V, heroi: H } = COR;
+const { tinta: T, papel: P, heroi: H } = COR;
 const TAU = Math.PI * 2;
+
+/** Começo do nome das figuras de cada herói. @type {Record<string,string>} */
+const FIG = { zefa: 'z', damiao: 'd' };
 
 /** @param {HTMLCanvasElement} canvas */
 export function criarCena(canvas) {
@@ -36,18 +40,40 @@ export function criarCena(canvas) {
     esc = Math.sqrt((l * a) / B.visao.area);
   }
 
-  async function preparar() {
+  /** Imagens prontas, por andar. @type {Record<string, any>} */
+  let prontas = {};
+  let emUso = '', ocupado = false;
+  const chave = (/** @type {number} */ andar, /** @type {string} */ quem) => andar + quem;
+  // no meio da partida, só pedacinhos de trabalho por vez
+  const fatia = () => (ocupado ? 5 : 26);
+
+  /** Grava o que falta para um andar. @param {number} andar @param {string} quem herói do campeão que espera lá */
+  async function preparar(andar, quem) {
     const res = limitar(esc * dpr, 1, 3);
-    if (resGravada && res < resGravada * 1.3) return;
-    const novas = await prepararGravuras(res);
-    chao = prepararChao(Math.min(2, res * 0.8), 7);
-    const h = tela(8 * 2, 8 * 2), k = pincel(h);
-    k.strokeStyle = V; k.lineWidth = 3.4;
-    k.beginPath(); for (const d of [-16, 0, 16]) { k.moveTo(d - 2, 18); k.lineTo(d + 18, -2); } k.stroke();
+    if (resGravada && res >= resGravada * 1.3) prontas = {}; // a tela cresceu muito: grava de novo
+    if (!Object.keys(prontas).length) resGravada = res;
+    const guarda = prontas, r = resGravada, k = chave(andar, quem);
+    guarda.comuns ||= prepararGravuras(r, 1, 0, quem, fatia);
+    guarda[k] ||= prepararGravuras(r, andar, 1, quem, fatia);
+    const [comuns, figuras] = await Promise.all([guarda.comuns, guarda[k]]);
+    guarda['ok' + k] = { ...comuns, ...figuras };
+  }
+  const pronto = (/** @type {number} */ andar, /** @type {string} */ quem) => !!prontas['ok' + chave(andar, quem)];
+
+  /** Troca o andar em uso: cor do perigo, figuras e chão. Só chame com tudo pronto. @param {number} andar @param {string} quem */
+  function usar(andar, quem) {
+    const k = chave(andar, quem);
+    usarCor(andar);
+    if (emUso === k + resGravada) return;
+    if (!chao || chaoDe !== andar + '/' + resGravada) { chao = prepararChao(Math.min(2, resGravada * 0.8), andar === 2 ? 12 : 7, andar); chaoDe = andar + '/' + resGravada; }
+    const h = tela(8 * 2, 8 * 2), q = pincel(h);
+    q.strokeStyle = V; q.lineWidth = 3.4;
+    q.beginPath(); for (const d of [-16, 0, 16]) { q.moveTo(d - 2, 18); q.lineTo(d + 18, -2); } q.stroke();
     hachura = /** @type {CanvasPattern} */ (c.createPattern(h, 'repeat'));
     hachura.setTransform(new DOMMatrix().scale(0.5));
-    g = novas; portas = {}; resGravada = res;
+    g = prontas['ok' + k]; portas = {}; emUso = k + resGravada;
   }
+  let chaoDe = '';
 
   /** @param {number} x @param {number} y @param {number} n @param {number} ang @param {number} [forca] @param {number} [abre] */
   function soltarLascas(x, y, n, ang, forca = 190, abre = 1.1) {
@@ -69,6 +95,16 @@ export function criarCena(canvas) {
       case 'acerto': soltarLascas(e.x, e.y, e.forte ? 6 : 2, e.ang); por('impacto', { x: e.x + (Math.random() - 0.5) * 8, y: e.y - 20 }, 0.12); return e.fonte === 'facao' ? (e.forte ? 0.06 : 0.025) : 0;
       case 'cai': soltarLascas(e.x, e.y, 6, e.ang, 240); manchar(e.x, e.y, 0.9); return 0;
       case 'facao': por('facao', e, e.forte ? 0.26 : 0.17); if (e.forte) tremer(3); return 0;
+      case 'patada': por('facao', { ...e, abre: B.mapinguari.abre, mal: true }, 0.26); tremer(6); soltarLascas(e.x + Math.cos(e.ang) * 60, e.y + Math.sin(e.ang) * 60, 12, e.ang, 230); return 0.04;
+      case 'lacou': por('laco', e, e.mal ? 0.34 : 0.28); if (e.forte || e.mal) tremer(3); return 0;
+      case 'volta': por('volta', e, 0.5); if (e.presos) tremer(4); return e.presos ? 0.05 : 0;
+      case 'espinhos': por('espinhos', e, 0.42); tremer(e.mal ? 5 : 3); return 0.03;
+      case 'couro': por('couro', e, 0.16); return 0;
+      case 'apito': por('onda', { x: e.x, y: e.y, r: e.r, mal: true }, 0.5); return 0;
+      case 'surge': case 'some': soltarLascas(e.x, e.y, 7, -1.57, 150, 2); return 0;
+      case 'divide': case 'santoCai': soltarLascas(e.x, e.y, 12, 0, 230, 3.2); por('onda', { x: e.x, y: e.y, r: e.r || 40, mal: true }, 0.35); return 0.04;
+      case 'saciRouba': soltarLascas(e.x, e.y, 16, 0, 260, 3.2); por('impacto', { x: e.x, y: e.y - 24 }, 0.22); tremer(6); return 0.09;
+      case 'saciSai': case 'outroSai': soltarLascas(e.x, e.y, 10, 0, 170, 3.2); return 0;
       case 'talho': por('facao', { ...e, abre: B.chefe.talho.abertura, mal: true }, 0.24); tremer(4); return 0;
       case 'corte': por('corte', e, 0.3); tremer(e.fonte === 'raspao' ? 2 : 5); return e.fonte === 'cortavento' ? 0.07 : 0.03;
       case 'dor': soltarLascas(e.x, e.y, 12, 0, 260, 3.2); por('dor', e, 0.3); tremer(8); return 0.11;
@@ -82,7 +118,7 @@ export function criarCena(canvas) {
       case 'estouro': por('estouro', { x: e.x, y: e.y, r: e.r || 30 }, 0.24); soltarLascas(e.x, e.y, 8, 0, 240, 3.2); return 0;
       case 'sino': case 'clarao': case 'sinoChefe': por('onda', { x: e.x, y: e.y, r: e.r, mal: e.tipo === 'sinoChefe' }, 0.45); tremer(3); return 0.03;
       case 'chapeuVoa': soltarLascas(e.x, e.y, 10, 0, 240, 3.2); por('impacto', { x: e.x, y: e.y - 40 }, 0.2); tremer(4); return 0.07;
-      case 'poder': case 'premio': case 'chapeuVolta': por('onda', { x: e.x, y: e.y, r: 52, bom: true }, 0.35); return 0;
+      case 'poder': case 'devolve': case 'troca': case 'venceuAndar': case 'vela': case 'premio': case 'chapeuVolta': por('onda', { x: e.x, y: e.y, r: 52, bom: true }, 0.35); return 0;
       case 'carregou': por('onda', { x: e.x, y: e.y, r: 30, bom: true }, 0.2); return 0;
       case 'roubo': case 'rivalPego': soltarLascas(e.x, e.y, 14, 0, 230, 3.2); por('impacto', { x: e.x, y: e.y - 24 }, 0.2); return 0.05;
       case 'rivalSai': soltarLascas(e.x, e.y, 10, 0, 160, 3.2); return 0;
@@ -137,6 +173,8 @@ export function criarCena(canvas) {
       if (a.visual === 'vento') { c.strokeStyle = T; c.lineWidth = 3; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(0, 0, a.r * (0.3 + i * 0.22), giro * 2 + i * 2, giro * 2 + i * 2 + 2.6); c.stroke(); } }
       if (a.visual === 'sombra') { c.globalAlpha = 0.75; carimbar(c, g.carcara_v1, 0, 4, 0.62); c.globalAlpha = 1; }
       if (a.visual === 'bote') { c.fillStyle = T; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 11, -11); c.lineTo(s * 3, -11); c.lineTo(s * 6, 11); c.closePath(); c.fill(); } }
+      if (a.visual === 'laco') { c.strokeStyle = T; c.lineWidth = 4; for (const k of [0.94, 1 - 0.42 * f]) { c.beginPath(); c.arc(0, 0, a.r * k, 0, TAU); c.stroke(); } c.strokeStyle = P; c.lineWidth = 1.4; c.setLineDash([5, 5]); c.lineDashOffset = -q * 5; c.beginPath(); c.arc(0, 0, a.r * 0.94, 0, TAU); c.stroke(); }
+      if (a.visual === 'balao') carimbar(c, g.balaoMal, 0, 12 - (1 - f) * 130, 1);
       if (a.visual === 'garra') { c.strokeStyle = T; c.lineWidth = 3.4; c.lineCap = 'round'; for (const s of [-7, 0, 7]) { c.beginPath(); c.moveTo(s + 4, -8); c.lineTo(s - 3, 8); c.stroke(); } }
       if (a.visual === 'pavio') carimbar(c, g['chama' + (q % 3)], 0, 10, 1.1);
       if (a.visual === 'sino') { c.strokeStyle = T; c.lineWidth = 3; for (let i = 1; i < 4; i++) { c.beginPath(); c.arc(0, 0, a.r * ((f + i / 3) % 1), 0, TAU); c.globalAlpha = 0.35; c.stroke(); } c.globalAlpha = 1; }
@@ -148,12 +186,16 @@ export function criarCena(canvas) {
   /** @param {number} x @param {number} y @param {number} l */
   function sombra(x, y, l) { c.strokeStyle = T; c.globalAlpha = 0.5; c.lineWidth = 1.7; c.beginPath(); for (let i = 0; i < 3; i++) { const w = l * (1 - i * 0.24); c.moveTo(x - w, y + i * 2.6); c.lineTo(x + w, y + i * 2.6); } c.stroke(); c.globalAlpha = 1; }
 
+  /** @type {Record<string,string>} */
+  const NASCE = { curupira: 'curupira_e0', caipora: 'caipora_anda0', mapinguari: 'mapinguari_anda0', saci: 'saci_pula0' };
+
   /** @param {Mundo} m @param {any} e @param {number} q */
   function inimigo(m, e, q) {
-    const v = e.olha, dor = e.dor > 0 ? 1.1 : 1, i = e.id;
+    const v = e.olha, dor = (e.dor > 0 ? 1.1 : 1) * (e.mini ? 0.7 : 1), i = e.id;
     let y = e.y + 8, x = e.x + (e.dor > 0.08 ? (q % 2 ? 2 : -2) : 0);
-    if (e.est === 'nasce') { if (e.t < 0.2) { c.globalAlpha = 0.6; carimbar(c, g[e.tipo === 'corpo' ? 'corpo_arma' : e.tipo === 'mula' ? 'mula_anda0' : e.tipo === 'carcara' ? 'carcara_v0' : e.tipo === 'cascavel' ? 'cascavel_m' : 'jagunco_a0'], x, y, 1 - e.t * 2); c.globalAlpha = 1; } return; }
-    if (e.enc) carimbar(c, g['halo' + ((q + i) % 3)], x, y - 24, 1.15);
+    if (e.est === 'nasce') { if (e.t < 0.2) { c.globalAlpha = 0.6; carimbar(c, g[e.tipo === 'corpo' ? 'corpo_arma' : e.tipo === 'mula' ? 'mula_anda0' : e.tipo === 'carcara' ? 'carcara_v0' : e.tipo === 'cascavel' ? 'cascavel_m' : NASCE[e.tipo] || 'jagunco_a0'], x, y, 1 - e.t * 2); c.globalAlpha = 1; } return; }
+    if (e.enc && e.est !== 'ossos') carimbar(c, g[(e.enc === 'dois' ? 'duplo' : e.enc === 'santo' ? 'santo' : 'halo') + ((q + i) % 3)], x, y - 24, 1.15);
+    if (e.rapido > 0 && e.anda) { c.strokeStyle = V; c.lineWidth = 2.6; c.beginPath(); for (const k of [-26, -14, -4]) { c.moveTo(x - v * 14, y + k); c.lineTo(x - v * (24 + (q + k) % 3 * 3), y + k); } c.stroke(); }
     switch (e.tipo) {
       case 'corpo': {
         if (e.est === 'ossos') { carimbar(c, g['ossos' + (e.t < 0.9 && q % 2 ? 1 : 0)], x, y); return; }
@@ -188,6 +230,30 @@ export function criarCena(canvas) {
         const mira = e.est === 'mira' || e.est === 'avisa';
         carimbar(c, g[(mira ? 'jagunco_m' : 'jagunco_a') + (q % 2)], x, y + (q >> 1) % 2 * 2, dor, v); break;
       }
+      case 'curupira': {
+        if (e.est === 'anda') { carimbar(c, g['curupira_e' + ((q >> 2) % 5 ? 0 : 1)], x, y, 1, v); break; }
+        if (e.est === 'rastro') break;
+        sombra(x, y, 11); carimbar(c, g[(e.est === 'avisa' ? 'curupira_arma' : 'curupira_fora') + q % 2], x, y, dor, v); break;
+      }
+      case 'caipora': {
+        sombra(x, y, 22);
+        if (e.est === 'apita') { const f = 1 - e.t / B.caipora.apito; c.strokeStyle = V; c.lineWidth = 3; c.setLineDash([9, 7]); c.lineDashOffset = -q * 4; c.beginPath(); c.arc(e.x, e.y, B.caipora.alcance * f, 0, TAU); c.stroke(); c.setLineDash([]); }
+        carimbar(c, g[(e.est === 'apita' ? 'caipora_apita' : 'caipora_anda') + (e.anda || e.est === 'apita' ? q % 2 : 0)], x, y, dor, v); break;
+      }
+      case 'mapinguari': {
+        sombra(x, y + 2, 30);
+        if (e.est !== 'boca') {
+          // couro grosso: a escama no chão mostra de que lado ele aguenta tudo
+          c.lineCap = 'butt'; for (const [cor, w] of /** @type {[string,number][]} */ ([[P, 10], [T, 6.5]])) { c.strokeStyle = cor; c.lineWidth = w; c.setLineDash([13, 4]); c.beginPath(); c.ellipse(e.x, e.y + 2, 60, 42, 0, e.ang - 1.15, e.ang + 1.15); c.stroke(); } c.setLineDash([]); c.lineCap = 'round';
+        }
+        carimbar(c, g['mapinguari_' + (e.est === 'avisa' ? 'arma0' : e.est === 'boca' ? 'boca' + q % 2 : 'anda' + (e.anda ? (q >> 1) % 2 : 0))], x, y + 4, dor > 1 ? 1.04 : 1, v); break;
+      }
+      case 'saci': {
+        const gira = e.est === 'dispara' || e.est === 'foge' || e.est === 'avisa' || e.est === 'mira';
+        sombra(x, y, 10); carimbar(c, g['saci_' + (gira ? 'gira' : e.est === 'ri' ? 'ri' : 'pula') + q % 2], x, y, dor, e.est === 'ri' || !gira || q % 2 ? v : -v);
+        if (e.roubou) { const yy = y - 104 - (q % 2) * 3; c.beginPath(); c.arc(x, yy, 18, 0, TAU); c.fillStyle = P; c.fill(); c.strokeStyle = H; c.lineWidth = 3.4; c.stroke(); carimbar(c, g['i_' + e.roubou.id], x, yy, 0.68); }
+        break;
+      }
       case 'chefe': {
         carimbar(c, g['sol' + ((q >> 2) % 2)], e.x, e.y - 42, e.bravo ? 1.15 : 1);
         sombra(x, y + 6, 26);
@@ -200,7 +266,20 @@ export function criarCena(canvas) {
         break;
       }
     }
+    if (e.guardado) carimbar(c, g.guarda, x, y - (e.tipo === 'mapinguari' ? 122 : 66) - q % 2, e.tipo === 'mapinguari' ? 1.4 : 1);
     if (e.tonto > 0 || e.est === 'tonta' || e.aberto) for (let k = 0; k < 3; k++) { const a = q * 0.5 + k * 2.09, r = e.tipo === 'chefe' ? 34 : 17; carimbar(c, g.tontura, e.x + Math.cos(a) * r, y - (e.tipo === 'chefe' ? 126 : 58) + Math.sin(a) * r * 0.35, e.tipo === 'chefe' ? 1.7 : 1); }
+  }
+
+  /** Pegadas do curupira: dedos para fora, mas ele vem do outro lado. @param {any} e */
+  function rastro(e) {
+    for (const p of e.pegadas || []) { const n = p.ang + Math.PI / 2; c.save(); c.translate(p.x + Math.cos(n) * p.lado * 7, p.y + Math.sin(n) * p.lado * 7); c.rotate(p.ang); carimbar(c, g.pegada, 0, 0); c.restore(); }
+  }
+  /** Quem espera para trocar de lugar. @param {any} o @param {number} q */
+  function esperando(o, q) {
+    sombra(o.x, o.y + 9, 14);
+    carimbar(c, g[FIG[o.heroi] + '_p' + (q >> 2) % 2], o.x, o.y + 9, 1, -1);
+    c.font = '13px "Alfa Slab One", serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineJoin = 'round';
+    for (const [t, k] of /** @type {[string, number][]} */ ([['Jogar com', 0], [HEROIS[o.heroi].nome, 14]])) { c.strokeStyle = P; c.lineWidth = 5; c.strokeText(t, o.x, o.y + 17 + k); c.fillStyle = H; c.fillText(t, o.x, o.y + 17 + k); }
   }
 
   /** @param {Mundo} m @param {number} q */
@@ -210,7 +289,7 @@ export function criarCena(canvas) {
     c.strokeStyle = H; c.lineWidth = 2.6; c.setLineDash([7, 5]); c.lineDashOffset = -q * 2; c.beginPath(); c.ellipse(h.x, y, 21, 8.5, 0, 0, TAU); c.stroke(); c.setLineDash([]);
     if (h.nivel.amolado && h.carga > 0.05) { c.lineWidth = 5; c.beginPath(); c.ellipse(h.x, y, 26, 11, 0, -Math.PI / 2, -Math.PI / 2 + TAU * h.carga); c.stroke(); }
     if (h.protecao > 0 && h.dor <= 0 && q % 2 === 0) c.globalAlpha = 0.4;
-    const k = h.nivel.chapeu && h.chapeu.est === 'chao' ? 'zs_' : 'z_';
+    const k = FIG[h.tipo] + (h.nivel.chapeu && h.chapeu.est === 'chao' ? 's_' : '_');
     const dt = m.tempo - h.golpeEm;
     let p = h.andando ? 'a' + (Math.floor(relogio * 11) % 4) : 'p' + (q >> 2) % 2;
     if (h.dor > 0) p = 'dor'; else if (dt < 0.05) p = 'g0'; else if (dt < 0.14) p = 'g1'; else if (dt < 0.23) p = 'g2';
@@ -231,6 +310,23 @@ export function criarCena(canvas) {
       c.translate(0, e.mal ? 0 : -12);
       const lua = (/** @type {number} */ r1, /** @type {number} */ gz, /** @type {string} */ cor) => { c.beginPath(); c.arc(0, 0, r1, a0, a1); for (let i = 28; i >= 0; i--) { const t = i / 28, a = a0 + (a1 - a0) * t; c.lineTo(Math.cos(a) * r1 * (1 - gz * Math.sin(Math.PI * (0.12 + t * 0.8))), Math.sin(a) * r1 * (1 - gz * Math.sin(Math.PI * (0.12 + t * 0.8)))); } c.closePath(); c.fillStyle = cor; c.fill(); };
       lua(r + 3, gr + 0.07, P); lua(r, gr, e.mal ? V : H); lua(r * 0.93, gr * 0.3, P);
+    } else if (e.tipo === 'laco') {
+      // a corda sai da mão, abre a roda e aperta
+      const cor = e.mal ? V : H, dx = e.x2 - e.x, dy = e.y2 - e.y, r = e.r * (f < 0.35 ? 0.75 + f * 0.7 : 1 - (f - 0.35) * 0.9), an = Math.atan2(dy + 30, dx);
+      for (const [w, k] of /** @type {[number,string][]} */ ([[8, P], [4.4, cor], [1.2, P]])) {
+        c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.moveTo(0, e.mal ? -62 : -38); c.quadraticCurveTo(dx * 0.5, dy * 0.5 - 34 * (1 - f), dx - Math.cos(an) * r, dy - Math.sin(an) * r * 0.7); c.stroke();
+        c.beginPath(); c.ellipse(dx, dy, r, r * 0.72, 0, 0, TAU); c.stroke();
+      }
+    } else if (e.tipo === 'volta') {
+      c.translate(-e.x, -e.y);
+      const k = 1 - f * 0.22;
+      for (const [w, cor] of /** @type {[number,string][]} */ ([[9 * (1 - f) + 3, P], [6 * (1 - f) + 1, H]])) { c.strokeStyle = cor; c.lineWidth = w; c.beginPath(); for (const p of e.pontos) c.lineTo(e.x + (p.x - e.x) * k, e.y + (p.y - e.y) * k); c.closePath(); c.stroke(); }
+    } else if (e.tipo === 'espinhos') {
+      const cresce = f < 0.25 ? f * 4 : f > 0.7 ? (1 - f) / 0.3 : 1, cor = e.mal ? V : H;
+      const espinho = (/** @type {number} */ a, /** @type {number} */ d, /** @type {number} */ h) => { const x = Math.cos(a) * d, y = Math.sin(a) * d * (e.mal ? 1 : 0.86); poli(c, [x - 7, y + 2, x + Math.cos(a) * 7, y - (h + 5) * cresce, x + 7, y + 2], P); poli(c, [x - 4.6, y, x + Math.cos(a) * 6, y - h * cresce, x + 4.6, y], cor); };
+      if (e.mal) for (let i = 0; i < 6; i++) for (let k = 1; k < 9; k++) espinho(e.ang + i * TAU / 6, k * e.r / 8.4, 24); else for (const [d, n] of [[0.42, 7], [0.72, 11], [0.98, 15]]) for (let i = 0; i < n; i++) espinho(i * TAU / n + d * 3, e.r * d, 15 + d * 11);
+    } else if (e.tipo === 'couro') {
+      c.strokeStyle = T; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 5; i++) { const a = -2.6 + i * 0.52, r = 8 + f * 8; c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * (r + 9), Math.sin(a) * (r + 9)); } c.stroke();
     } else if (e.tipo === 'corte') {
       const comp = Math.hypot(e.x2 - e.x, e.y2 - e.y), l = e.larg * 0.5 * (1 - f * 0.8);
       c.rotate(Math.atan2(e.y2 - e.y, e.x2 - e.x));
@@ -291,13 +387,19 @@ export function criarCena(canvas) {
 
     for (const n of manchas) { n.t -= dt; c.globalAlpha = Math.min(0.75, n.t * 0.5); if (n.t > 0 && vis(n.x, n.y)) carimbar(c, g[n.q], n.x, n.y + 6, n.e, n.v); }
     c.globalAlpha = 1; manchas = manchas.filter((n) => n.t > 0);
+    for (const e of m.inimigos) {
+      if (e.enc === 'santo' && e.est !== 'nasce' && !e.morto) { c.strokeStyle = V; c.lineWidth = 2.4; c.setLineDash([3, 8]); c.lineCap = 'round'; c.lineDashOffset = q * 3; c.beginPath(); c.arc(e.x, e.y, B.santo.raio, 0, TAU); c.stroke(); c.setLineDash([]); }
+      if (e.tipo === 'curupira' && (e.est === 'rastro' || e.est === 'avisa')) rastro(e);
+    }
+    for (const v of m.velas) { c.strokeStyle = H; c.lineWidth = 2.6; c.globalAlpha = Math.min(1, v.t); c.setLineDash([10, 7]); c.lineDashOffset = -q * 2; c.beginPath(); c.arc(v.x, v.y, B.poderes.vela.raio * (1 + (q % 3) * 0.02), 0, TAU); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    for (const b of m.baloes) { c.strokeStyle = H; c.lineWidth = 2.4; c.setLineDash([6, 6]); c.beginPath(); c.arc(b.x, b.y, B.poderes.balao.raio * 0.8 * (1 - b.t / b.total * 0.6), 0, TAU); c.stroke(); c.setLineDash([]); }
     for (const r of m.avisos) aviso(r, q);
     for (const v of m.ventos) {
       c.lineWidth = 3.6; c.lineCap = 'round';
       for (let i = 0; i < 5; i++) { const r = v.r * (0.2 + i * 0.19), a0 = -relogio * (9 - i) + i * 1.3; c.strokeStyle = i % 2 ? T : H; c.globalAlpha = Math.min(1, v.t * 3); c.beginPath(); c.ellipse(v.x, v.y, r, r * 0.8, 0, a0, a0 + 2.5); c.stroke(); }
       c.globalAlpha = 1;
     }
-    for (const f of m.fogos) if (vis(f.x, f.y, 30)) { const e = f.t < 0.35 ? 0.35 + f.t * 1.8 : 1; carimbar(c, g[(f.mal ? 'chama' : 'brasa') + ((q + f.id) % 3)], f.x, f.y + 6, e); }
+    for (const f of m.fogos) if (vis(f.x, f.y, 30)) { const e = f.t < 0.35 ? 0.35 + f.t * 1.8 : 1; if (f.visual === 'espinho') carimbar(c, g.estacaMal, f.x, f.y + 6, e); else carimbar(c, g[(f.mal ? 'chama' : 'brasa') + ((q + f.id) % 3)], f.x, f.y + 6, e); }
 
     // tudo que está de pé, de trás para a frente
     /** @type {{y:number, f:()=>void}[]} */
@@ -305,6 +407,14 @@ export function criarCena(canvas) {
     for (const e of m.inimigos) if (vis(e.x, e.y, 120)) fila.push({ y: e.tipo === 'carcara' && e.est !== 'chao' ? 9999 : e.est === 'ossos' || (e.tipo === 'cascavel' && e.est === 'anda') ? e.y - 30 : e.y, f: () => inimigo(m, e, q) });
     fila.push({ y: h.y + 1, f: () => heroi(m, q) });
     if (m.premio && m.premio.est === 'chao') fila.push({ y: m.premio.y, f: () => { const e = m.premio.t === 0 ? 1 + (q % 4 < 2 ? 0.06 : 0) : 1; carimbar(c, g.premio, m.premio.x, m.premio.y, e); carimbar(c, g[m.premio.tipo === 'coracao' ? 'i_coracao' : 'i_' + m.premio.poder], m.premio.x, m.premio.y + 5, 0.55); } });
+    if (m.outro) fila.push({ y: m.outro.y, f: () => esperando(m.outro, q) });
+    for (const v of m.velas) fila.push({ y: v.y, f: () => carimbar(c, g['vela' + (q % 2)], v.x, v.y + 5, Math.min(1, 0.4 + v.t)) });
+    for (const o of h.almas) fila.push({ y: o.y, f: () => carimbar(c, g['alma' + ((q >> 1) % 2)], o.x, o.y + 6 - (q % 4 < 2 ? 2 : 0), 1, o.olha) });
+    for (const o of m.currais) {
+      if (!o.postes) { o.postes = []; let falta = 0; o.pontos.forEach((/** @type {any} */ p, /** @type {number} */ i) => { const n = o.pontos[(i + 1) % o.pontos.length], d = Math.hypot(n.x - p.x, n.y - p.y); for (; falta < d; falta += 19) o.postes.push({ x: p.x + (n.x - p.x) * falta / d, y: p.y + (n.y - p.y) * falta / d }); falta -= d; }); }
+      const e = Math.min(1, o.t * 4, (o.total - o.t) * 6 + 0.3); for (const p of o.postes) fila.push({ y: p.y, f: () => carimbar(c, g.estaca, p.x, p.y + 4, e) });
+    }
+    for (const b of m.baloes) { const k = 1 - b.t / b.total; fila.push({ y: 9998, f: () => carimbar(c, g.balao, b.deX + (b.x - b.deX) * k, b.deY + (b.y - b.deY) * k - Math.sin(k * Math.PI) * 60 - 10, 1) }); }
     const r = m.rival;
     if (r && !r.fora) fila.push({ y: r.y, f: () => {
       if (r.est === 'saiu') return;
@@ -315,7 +425,7 @@ export function criarCena(canvas) {
     if (h.chapeu.est === 'chao' && h.nivel.chapeu) fila.push({ y: h.chapeu.y, f: () => {
       const f = Math.min(1, h.chapeu.idade / 0.4), y = h.chapeu.y - Math.sin(f * Math.PI) * 40;
       c.strokeStyle = H; c.lineWidth = 2.6; c.setLineDash([6, 5]); c.lineDashOffset = q * 2; c.beginPath(); c.arc(h.chapeu.x, h.chapeu.y, 22 + (q % 4), 0, TAU); c.stroke(); c.setLineDash([]);
-      carimbar(c, g.chapeuAzul, h.chapeu.x, y, 1);
+      carimbar(c, g[h.tipo === 'damiao' ? 'chapeuAzul_d' : 'chapeuAzul'], h.chapeu.x, y, 1);
     } });
     if (h.nivel.terco) { const n = B.poderes.terco.contas[h.nivel.terco - 1]; for (let i = 0; i < n; i++) { const an = h.rodaAng + (i / n) * TAU, x = h.x + Math.cos(an) * h.roda, y = h.y - 10 + Math.sin(an) * h.roda; fila.push({ y: y + 10, f: () => carimbar(c, g.conta, x, y, 1) }); } }
     for (const o of h.cobra.gomos) if (h.fusao.boitata) fila.push({ y: o.y, f: () => { if (o.i) { carimbar(c, g.gomo, o.x, o.y - 6, 1.05 - o.i * 0.05); if (o.i % 2) carimbar(c, g['brasa' + ((q + o.i) % 3)], o.x, o.y - 10, 0.9); } else carimbar(c, g.cabecaCobra, o.x, o.y - 8, 1.25, (h.cobra.gomos[1] || o).x > o.x ? -1 : 1); } });
@@ -325,7 +435,11 @@ export function criarCena(canvas) {
     fila.sort((u, w) => u.y - w.y);
     for (const f of fila) f.f();
 
+    // no meio da multidão, uma seta azul por cima de todos
+    let em = 0; for (const e of m.inimigos) if (e.est !== 'ossos' && e.y > h.y - 8 && Math.abs(e.x - h.x) < 42 && e.y - h.y < 62) em++;
+    if (em > 1) { const y = h.y - 82 - (q % 4 < 2 ? 0 : 3); poli(c, [h.x - 13, y - 13, h.x + 13, y - 13, h.x, y + 6], P); poli(c, [h.x - 9, y - 10.6, h.x + 9, y - 10.6, h.x, y + 2], H); }
     for (const t of m.tiros) {
+      if (t.visual === 'alma') { carimbar(c, g['almaMal' + q % 2], t.x, t.y + 16, 1, t.vx > 0 ? 1 : -1); continue; }
       const nome = t.visual === 'conta' ? 'contaMal' : t.visual === 'chapeu' ? 'chapeuMal' : t.visual === 'bala' ? 'bala' : 'foguete';
       if (!g[nome]) continue;
       c.save(); c.translate(t.x, t.y - 4); c.rotate(t.visual === 'chapeu' || t.visual === 'conta' ? relogio * 13 : Math.atan2(t.vy, t.vx)); carimbar(c, g[nome], 0, 0, t.visual === 'bala' ? 1.25 : 1); c.restore();
@@ -343,7 +457,8 @@ export function criarCena(canvas) {
     lascas = lascas.filter((p) => p.t > 0);
     c.setTransform(k, 0, 0, k, ox, oy);
     // o rival e o prêmio fora da tela ganham uma seta na beira
-    const alvo = m.chefe && !m.chefe.morto && !vis(m.chefe.x, m.chefe.y, -12) ? m.chefe : r && !['saiu', 'pego'].includes(r.est) ? r : m.premio || (h.chapeu.est === 'chao' && h.nivel.chapeu ? h.chapeu : null);
+    const ladrao = m.inimigos.find((/** @type {any} */ e) => e.roubou);
+    const alvo = m.chefe && !m.chefe.morto && !vis(m.chefe.x, m.chefe.y, -12) ? m.chefe : ladrao || (r && !['saiu', 'pego'].includes(r.est) ? r : m.premio || (h.chapeu.est === 'chao' && h.nivel.chapeu ? h.chapeu : null));
     if (alvo && !vis(alvo.x, alvo.y, -12)) {
       const an = Math.atan2(alvo.y - cam.y, alvo.x - cam.x), rx = vl / 2 - 26, ry = va / 2 - 66, f = Math.min(rx / Math.max(0.01, Math.abs(Math.cos(an))), ry / Math.max(0.01, Math.abs(Math.sin(an))));
       c.save(); c.translate(cam.x + Math.cos(an) * f, cam.y + Math.sin(an) * f); c.rotate(an); c.beginPath(); c.moveTo(14 + (q % 3), 0); c.lineTo(-8, -11); c.lineTo(-3, 0); c.lineTo(-8, 11); c.closePath(); c.fillStyle = T; c.strokeStyle = P; c.lineWidth = 5; c.stroke(); c.fill(); c.restore();
@@ -351,7 +466,8 @@ export function criarCena(canvas) {
   }
 
   return {
-    medir, preparar, desenhar, evento,
+    medir, preparar, pronto, usar, desenhar, evento,
+    /** @param {boolean} v a partida está correndo? */ ocupar(v) { ocupado = v; },
     figuras: () => g,
     /** Onde um ponto da arena aparece na tela. @param {number} x @param {number} y */
     naTela(x, y) { return { x: (x - cam.x) * esc + larg / 2, y: (y - cam.y) * esc + alt / 2 }; },

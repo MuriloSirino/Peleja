@@ -1,7 +1,11 @@
 // @ts-check
 // A capa do folheto de cordel, impressa a cada vitória.
-import { COR, gravar, poli, talho, estrela, bola, massa } from './tinta.js';
+import { COR, perigo as V, gravar, poli, talho, estrela, bola, massa } from './tinta.js';
 import { zefa, cacto, sol } from './bonecos.js';
+import { damiao } from './damiao.js';
+import { arvore } from './mata.js';
+
+const quem = (/** @type {string|undefined} */ h) => (h === 'damiao' ? damiao : zefa);
 import { criarSorteio } from '../regras/sorteio.js';
 
 /** Quebra o texto em linhas que cabem. @param {CanvasRenderingContext2D} c @param {string} t @param {number} l */
@@ -14,9 +18,9 @@ function linhas(c, t, l) {
   return r;
 }
 
-/** Capa de 300 x 410. @param {{titulo:string, semente:number, numero:number}} f @param {number} res */
+/** Capa de 300 x 410. @param {{titulo:string, semente:number, numero:number, heroi?:string, rival?:string, mata?:boolean}} f @param {number} res */
 export function capa(f, res) {
-  const { tinta: T, papel: P, heroi: H, perigo: V } = COR, s = criarSorteio(f.semente);
+  const { tinta: T, papel: P, heroi: H } = COR, s = criarSorteio(f.semente);
   const g = gravar({
     x: 0, y: 0, l: 300, a: 410, res, semente: f.semente % 97, contorno: 0, torto: 0.7,
     faz(c) {
@@ -42,17 +46,17 @@ export function capa(f, res) {
       for (let i = 0; i < 46; i++) { const x = s.entre(30, 270), y = s.entre(y0 + 8, meio + 10); if (Math.hypot(x - sx, y - meio + 26) < 116) continue; talho(c, x, y, x + s.entre(8, 18), y - s.entre(-2, 4), 2, T); }
       massa(c, [10, y1 + 10, 20, y1 - 46, 70, y1 - 62, 120, y1 - 50, 180, y1 - 58, 240, y1 - 66, 290, y1 - 44, 300, y1 + 20], T);
       for (let i = 0; i < 44; i++) { const x = s.entre(30, 266), y = s.entre(y1 - 42, y1 - 4); talho(c, x, y, x + s.entre(9, 24), y + s.entre(-1.5, 1.5), 1.9, P); }
-      for (const [x, e, v] of [[42, 0.8, 0], [260, 0.9, 1]]) { c.save(); c.translate(x, y1 - 44); c.scale(e, e); cacto(c, v); c.restore(); }
-      // as duas, frente a frente, com contorno de papel
-      const dupla = (/** @type {number} */ x, /** @type {number} */ v, /** @type {any} */ o) => {
+      for (const [x, e, v] of [[42, 0.8, 0], [260, 0.9, 1]]) { c.save(); c.translate(x, y1 - 44); c.scale(e, e); (f.mata ? arvore : cacto)(c, v); c.restore(); }
+      // os dois, frente a frente, com contorno de papel
+      const dupla = (/** @type {number} */ x, /** @type {number} */ v, /** @type {any} */ o, /** @type {typeof zefa} */ boneco) => {
         for (const [dx, dy, cor] of /** @type {[number,number,string|null][]} */ ([[-3, 0, P], [3, 0, P], [0, -3, P], [0, 3, P], [2, 2, P], [-2, -2, P], [2, -2, P], [-2, 2, P], [0, 0, null]])) {
           c.save(); c.translate(x + dx, y1 - 26 + dy); c.scale(1.42 * v, 1.42);
           if (cor) { c.shadowColor = P; c.shadowOffsetX = 0; c.shadowBlur = 0; }
-          if (!cor) zefa(c, o); else silhueta(c, o);
+          if (!cor) boneco(c, o); else silhueta(c, o, boneco);
           c.restore();
         }
       };
-      dupla(88, 1, { cor: H, golpe: 1 }); dupla(214, -1, { cor: T, sombra: true, golpe: 0 });
+      dupla(88, 1, { cor: H, golpe: 1 }, quem(f.heroi)); dupla(214, -1, { cor: T, sombra: true, golpe: 0 }, quem(f.rival));
       estrela(c, 151, meio + 16, 21, P, 9, 0.4); estrela(c, 151, meio + 16, 16, T, 9, 0.4); estrela(c, 151, meio + 16, 8, P, 9, 0.4);
       c.restore();
       c.fillStyle = T; c.font = '14px "Alfa Slab One", serif'; c.fillText(`Folheto nº ${f.numero}`, 150, 378);
@@ -62,12 +66,12 @@ export function capa(f, res) {
   return g.img;
 }
 
-/** Mancha de papel do tamanho da figura, para separar do fundo. @param {CanvasRenderingContext2D} c @param {any} o */
-function silhueta(c, o) {
+/** Mancha de papel do tamanho da figura, para separar do fundo. @param {CanvasRenderingContext2D} c @param {any} o @param {(c:CanvasRenderingContext2D, o:any)=>void} boneco */
+function silhueta(c, o, boneco) {
   const p = COR.papel;
   const cheio = new Proxy(c, {
     get: (t, k) => { const v = /** @type {any} */ (t)[k]; return typeof v === 'function' ? v.bind(t) : v; },
     set: (t, k, v) => { /** @type {any} */ (t)[k] = k === 'fillStyle' || k === 'strokeStyle' ? p : v; return true; },
   });
-  zefa(cheio, o);
+  boneco(cheio, o);
 }

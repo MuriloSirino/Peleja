@@ -1,9 +1,9 @@
 // @ts-check
 // Os personagens, desenhados por código. Pés no ponto (0,0), olhando para a direita.
-import { COR, poli, massa, risco, talho, bola, estrela } from './tinta.js';
+import { COR, perigo as V, poli, massa, risco, talho, bola, estrela } from './tinta.js';
 
 /** @typedef {CanvasRenderingContext2D} C */
-const { papel: P, tinta: T, perigo: V } = COR;
+const { papel: P, tinta: T } = COR;
 
 /** Labareda. @param {C} c @param {number} x @param {number} y @param {number} h @param {number} q quadro 0..2 @param {boolean} [miolo] */
 export function chama(c, x, y, h, q, miolo = true) {
@@ -333,7 +333,32 @@ export const ICONES = {
     massa(c, [0, -6, 0, -16, 9, -17, 17, -11, 9, -6], T); bola(c, 7, -12.4, 1.9, P); chama(c, 1, -13, 12, 1, false); chama(c, -13, 3, 11, 0, false); chama(c, 9, 6, 13, 2, false);
   },
   cortavento(c) { massa(c, [-20, 17, -13, 2, 6, -12, 19, -19, 10, -4, -5, 9], T); talho(c, -14, 11, 12, -13, 2.4, P); for (const [x, y] of [[-17, -8], [-9, -14], [6, 14], [14, 7]]) talho(c, x - 5, y + 4, x + 6, y - 5, 4, T); },
-  coracao(c) { massa(c, [0, 14, -14, 1, -14, -10, -6, -13, 0, -6, 6, -13, 14, -10, 14, 1], T); massa(c, [0, 10.4, -10.8, 0, -10.8, -8, -5.6, -9.6, 0, -2.6, 5.6, -9.6, 10.8, -8, 10.8, 0], V); talho(c, -7.6, -6, -7, 0, 1.8, P); },
+  balao(c) {
+    poli(c, [0, -20, 15, -6, 10, 8, 4, 12, -4, 12, -10, 8, -15, -6], T); poli(c, [0, -16.6, 5, -6, 3, 9, -3, 9, -5, -6], P); poli(c, [0, -11, 2, -5, 1, 7, -1, 7, -2, -5], T);
+    for (const s of [-1, 1]) talho(c, s * 11, -5, s * 7, 7, 1.7, P); chama(c, 0, 21, 9, 1, false);
+  },
+  laco(c) {
+    for (const [r, w, k] of /** @type {[number,number,string][]} */ ([[13, 6.4, T], [13, 1.4, P]])) { c.beginPath(); c.ellipse(-2, -5, r, r * 0.82, -0.3, 0, 7); c.strokeStyle = k; c.lineWidth = w; c.stroke(); }
+    risco(c, [8, 3, 16, 8, 12, 18], 5, T); risco(c, [8, 3, 16, 8, 12, 18], 1.2, P); bola(c, 8, 3, 4.2, T); talho(c, 6, 2, 10, 4, 1.4, P);
+  },
+  espinho(c) {
+    for (const [x, h, i] of [[-13, 17, -4], [-5, 26, -2], [4, 32, 1], [13, 20, 4]]) { poli(c, [x - 5, 15, x + i, 15 - h, x + 5, 15], T); talho(c, x - 0.6, 12, x + i * 0.8, 20 - h, 1.7, P); }
+    poli(c, [-20, 14, 20, 14, 16, 19, -16, 19], T); for (const [x, y] of [[-17, -8], [15, -13]]) estrela(c, x, y, 3.6, T, 4, 0.3);
+  },
+  vela(c) { poli(c, [-13, 19, 13, 19, 9, 13, -9, 13], T); poli(c, [-6, 14, 6, 14, 6, -3, 3, 0, 0, -4, -3, 0, -6, -3], T); talho(c, -2.4, 1, -2.4, 12, 2, P); chama(c, 0, -3, 17, 0); },
+  curral(c) {
+    for (const x of [-16, -5.4, 5.4, 16]) { poli(c, [x - 3.6, 17, x - 3.4, -8, x, -16, x + 3.4, -8, x + 3.6, 17], T); talho(c, x - 0.6, 13, x - 0.6, -7, 1.4, P); }
+    for (const y of [-3, 8]) { risco(c, [-20, y, 0, y + 2.6, 20, y], 4, T); risco(c, [-19, y, 0, y + 2.6, 19, y], 1.1, P); }
+    for (const x of [-10.6, 0, 10.6]) estrela(c, x, 3.6, 4, V, 4, 0.3);
+  },
+  procissao(c) {
+    for (const [x, y, e] of [[-12, 1, 0.72], [12, 1, 0.72], [0, 5, 1]]) {
+      c.save(); c.translate(x, y); c.scale(e, e); massa(c, [-8, -13, 0, -21, 8, -13, 10, 3, 9, 14, 3, 10, -3, 14, -9, 11, -10, 3], T);
+      massa(c, [-4.6, -11, 0, -15.6, 4.6, -11, 4.6, -5, 0, -2, -4.6, -5], P); bola(c, -1.7, -8.6, 1.1, T, 1.7); bola(c, 1.9, -8.6, 1.1, T, 1.7); c.restore();
+    }
+    chama(c, 0, 14, 10, 0, false);
+  },
+  coracao(c) { massa(c, [0, 14, -14, 1, -14, -10, -6, -13, 0, -6, 6, -13, 14, -10, 14, 1], T); massa(c, [0, 10.4, -10.8, 0, -10.8, -8, -5.6, -9.6, 0, -2.6, 5.6, -9.6, 10.8, -8, 10.8, 0], COR.vida); talho(c, -7.6, -6, -7, 0, 1.8, P); },
   coracaoVazio(c) { massa(c, [0, 14, -14, 1, -14, -10, -6, -13, 0, -6, 6, -13, 14, -10, 14, 1], T); massa(c, [0, 10.4, -10.8, 0, -10.8, -8, -5.6, -9.6, 0, -2.6, 5.6, -9.6, 10.8, -8, 10.8, 0], P); },
   nivel(c) { estrela(c, 0, 1, 17, T); estrela(c, 0, 1, 10, P); estrela(c, 0, 1, 6, T); },
 };
